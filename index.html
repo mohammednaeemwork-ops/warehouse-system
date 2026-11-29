@@ -681,6 +681,12 @@ tr:hover td{background:#ffffff05;}
       </div>
       <div class="card"><div id="structure-tree"><div class="empty"><p>لا توجد مشاريع بعد. دوس "مشروع جديد".</p></div></div></div>
     </div>
+    <div class="page" id="page-general-cc">
+      <div class="page-header"><div><h2>جهات عامة (غير مشاريع)</h2><p>مقرات إدارية، عربيات الشركة، حسابات مهندسين... أي حاجة بتتكلف بس مش مشروع. بتظهر في دفتر التكاليف والمخزن، ومش بتظهر في المقايسة والمستخلصات. تقدر تنقل أي جهة من المشاريع ليها بزرار "نقل".</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-accent" onclick="openProjectModal(null,'عام')">➕ جهة جديدة</button></div>
+      </div>
+      <div class="card"><div id="general-tree"><div class="empty"><p>مفيش جهات عامة لسه.</p></div></div></div>
+    </div>
     <div class="page" id="page-projects" style="display:none !important"><div id="projects-table"></div></div>
     <!-- COST CENTERS -->
     <div class="page" id="page-coding-import">
@@ -1467,7 +1473,7 @@ function needPerm(mod,act,msg){
 function canLedgerType(t,act){ return can(t==='مستخلص'?'ledger_extracts':'ledger_general',act||'view'); }
 function lgAllowedTypes(act){ return LEDGER_TYPES.filter(t=>canLedgerType(t,act||'view')); }
 const PAGE_MODULE={
-  'coa':'coding','structure':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
+  'coa':'coding','structure':'coding','general-cc':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
   'purchase-orders':'warehouse','bulk-movement':'warehouse','movements':'warehouse','inventory':'warehouse',
   'extracts':'extracts','boqs':'extracts','project-boq':'extracts','vouchers':'extracts','rep-ex':'extracts','cost-reports':'extracts','extract-sheet':'extracts','extract-voucher':'extracts',
   'dashboard':'dashboard','reports':'reports','analytics':'reports','coa-statement':'reports','users':'users','perms':'users'
@@ -1600,6 +1606,7 @@ const NAV_STRUCTURE=[
   ]},
   {type:'module', key:'setup', icon:'🗂️', label:'التكويدات', children:[
     {page:'structure', icon:'🏗️', label:'المشاريع ومراكز التكلفة'},
+    {page:'general-cc', icon:'🏢', label:'جهات عامة (غير مشاريع)'},
     {page:'groups', icon:'📁', label:'المجموعات'},
     {page:'items', icon:'🗃️', label:'الأصناف'},
     {page:'vendors', icon:'🤝', label:'الموردين والمقاولين'},
@@ -1958,7 +1965,8 @@ async function saveProject(){
   const name=document.getElementById('pm-name').value.trim();
   const warehouse_name=document.getElementById('pm-warehouse').value.trim();
   if(!name){toast('أدخل اسم المشروع','error');return;}
-  const payload={code,name,warehouse_name};
+  const payload={code,name,warehouse_name}; if(projKindSupported()) payload.kind=_pendingKind||'مشروع';
+  else if(_pendingKind==='عام'){toast('لازم تشغّل ملف SQL الخطوة 9 الأول','error');return;}
   const {error}=editProjectId?await sb.from('projects').update(payload).eq('id',editProjectId):await sb.from('projects').insert(payload);
   if(error){toast('خطأ: '+error.message,'error');return;}
   toast(editProjectId?'تم التعديل ✅':'تم إضافة المشروع ✅','success');
@@ -4063,7 +4071,7 @@ function bcExport(){
 }
 function renderBoqList(){
   const el=document.getElementById('boq-list'); if(!el) return;
-  {const bp=document.getElementById('bc-project'); if(bp){const cur=bp.value; bp.innerHTML='<option value="">اختر...</option>'+allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join(''); bp.value=cur; bcFillItems();}
+  {const bp=document.getElementById('bc-project'); if(bp){const cur=bp.value; bp.innerHTML='<option value="">اختر...</option>'+realProjects().map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join(''); bp.value=cur; bcFillItems();}
    const sb2=document.getElementById('boq-setup-btn'); if(sb2) sb2.style.display=(CP?.role==='مدير')?'':'none';}
   const sel=document.getElementById('ex-new-boq');
   const subs=allBoqs.filter(b=>b.kind!=='رئيسية');
@@ -4125,7 +4133,7 @@ function openBoqEditor(id,kind){
   const its=b?allBoqItems.filter(i=>i.boq_id===id).sort((a,c)=>a.seq-c.seq):[];
   if(k==='رئيسية') boqEdit.sections=b?buildMasterSections(its):DEFAULT_SECTIONS.map(n=>({name:n,items:[blankMasterItem()]}));
   else boqEdit.items=b?its.map(i=>({id:i.id,description:i.description,unit:i.unit||'',qty:i.qty,unit_price:i.unit_price,account_code:i.account_code||'',acc_label:accLabel(i.account_code),master_item_id:i.master_item_id||''})):[blankBoqRow()];
-  document.getElementById('boq-project').innerHTML='<option value="">اختر...</option>'+allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
+  document.getElementById('boq-project').innerHTML='<option value="">اختر...</option>'+realProjects().map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
   document.getElementById('boq-contractor').innerHTML='<option value="">اختر...</option>'+allVendors.map(v=>`<option value="${v.id}">${escHtml(v.name)}</option>`).join('');
   document.getElementById('boq-contractor-wrap').style.display=k==='رئيسية'?'none':'';
   document.getElementById('boq-cc-wrap').style.display=k==='رئيسية'?'none':'';
@@ -4687,8 +4695,8 @@ function renderCostReportControls(){
   const sel=document.getElementById('cr-project'); if(!sel) return;
   const cur=sel.value;
   const withMaster=new Set(allBoqs.filter(b=>b.kind==='رئيسية').map(b=>String(b.project_id)));
-  const list=allProjects.filter(p=>withMaster.has(String(p.id)));
-  sel.innerHTML='<option value="">اختر المشروع...</option>'+(list.length?list:allProjects).map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
+  const list=realProjects().filter(p=>withMaster.has(String(p.id)));
+  sel.innerHTML='<option value="">اختر المشروع...</option>'+(list.length?list:realProjects()).map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
   sel.value=cur;
 }
 async function pagedQuery(build){
@@ -5170,7 +5178,7 @@ function codingReportExport(){
 function populateSelects(){
   populateSelectsCore();
   try{
-    const bp=document.getElementById('bc-project'); if(bp){const cur=bp.value; bp.innerHTML='<option value="">اختر...</option>'+allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join(''); bp.value=cur;}
+    const bp=document.getElementById('bc-project'); if(bp){const cur=bp.value; bp.innerHTML='<option value="">اختر...</option>'+realProjects().map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join(''); bp.value=cur;}
     if(document.getElementById('bulk-tbody')&&typeof bulkRows!=='undefined'&&bulkRows.length) renderBulkRows();
     const lp=document.getElementById('lg-f-project'); if(lp&&lp.options.length>1){const cur=lp.value; lp.innerHTML='<option value="">كل المشاريع</option>'+allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join(''); lp.value=cur;}
   }catch(e){ console.warn('populateSelects extra',e); }
@@ -8200,16 +8208,17 @@ openVendorModal=function(type,id){
 };
 // --- project structure
 function ccKids(pid){return allCostCenters.filter(c=>String(c.parent_id)===String(pid));}
-function renderStructure(){
-  const box=document.getElementById('structure-tree'); if(!box) return;
-  if(!allProjects.length){box.innerHTML='<div class="empty"><p>لا توجد مشاريع بعد. دوس "مشروع جديد".</p></div>';return;}
+function renderStructureX(boxId,gen){
+  const box=document.getElementById(boxId); if(!box) return;
+  const plist=allProjects.filter(p=>(p.kind==='عام')===gen);
+  if(!plist.length){box.innerHTML=gen?'<div class="empty"><p>مفيش جهات عامة لسه. دوس "جهة جديدة".</p></div>':'<div class="empty"><p>لا توجد مشاريع بعد. دوس "مشروع جديد".</p></div>';return;}
   let h='';
-  allProjects.forEach(p=>{
+  plist.forEach(p=>{
     const l1=allCostCenters.filter(c=>(c.level||1)===1&&String(c.project_id)===String(p.id));
     h+=`<div style="border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--bg3)">
         <div><span style="font-family:monospace;color:#f59e0b;font-weight:800">${escHtml(p.code||'-')}</span> <b style="margin-right:8px">🏗️ ${escHtml(p.name)}</b> <span style="font-size:12px;color:var(--text3)">المخزن: ${escHtml(p.warehouse_name||'-')}</span></div>
-        <div style="display:flex;gap:6px"><button class="btn btn-accent btn-sm" onclick="openCCModal(1,null,${p.id})">➕ عمارة / منطقة</button><button class="btn btn-ghost btn-sm" onclick="openProjectModal(${p.id})">✏️</button><button class="btn btn-danger btn-sm" onclick="deleteProject(${p.id})">🗑️</button></div></div>`;
+        <div style="display:flex;gap:6px"><button class="btn btn-accent btn-sm" onclick="openCCModal(1,null,${p.id})">➕ عمارة / منطقة</button><button class="btn btn-ghost btn-sm" onclick="openProjectModal(${p.id})">✏️</button><button class="btn btn-ghost btn-sm" title="نقل" onclick="moveProjKind(${p.id},'${gen?'مشروع':'عام'}')">${gen?'↔ نقل للمشاريع':'↔ نقل للجهات العامة'}</button><button class="btn btn-danger btn-sm" onclick="deleteProject(${p.id})">🗑️</button></div></div>`;
     if(!l1.length) h+='<div style="padding:8px 14px;font-size:12px;color:var(--text3)">مفيش عمارات / مناطق لسه</div>';
     l1.forEach(c=>{
       h+=`<div style="padding:8px 14px 4px 14px;margin-right:18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
@@ -8222,10 +8231,12 @@ function renderStructure(){
     });
     h+='</div>';
   });
-  const orphan=allCostCenters.filter(c=>(c.level||1)===1&&!c.project_id);
+  const orphan=gen?[]:allCostCenters.filter(c=>(c.level||1)===1&&!c.project_id);
   if(orphan.length) h+='<div style="padding:10px 14px;border:1px dashed #f59e0b;border-radius:12px;font-size:13px">⚠️ مراكز تكلفة مش مربوطة بمشروع: '+orphan.map(c=>escHtml(c.code||'')+' '+escHtml(c.name)+` <a href="#" onclick="openCCModal(1,${c.id});return false">ربط</a>`).join(' | ')+'</div>';
+  if(gen) h=h.replace(/🏗️/g,'🏢').replace(/➕ عمارة \/ منطقة/g,'➕ مركز تكلفة');
   box.innerHTML=h;
 }
+function renderStructure(){ renderStructureX('structure-tree',false); renderStructureX('general-tree',true); }
 const _rpt30=renderProjectsTable; renderProjectsTable=function(){_rpt30.apply(this,arguments);renderStructure();};
 const _rcc30=renderCCTable; renderCCTable=function(){_rcc30.apply(this,arguments);renderStructure();};
 const _showPage30=showPage; showPage=function(name){_showPage30.apply(this,arguments);if(name==='structure')renderStructure();};
@@ -8407,10 +8418,10 @@ openBoqEditor=function(id,kind){
 };
 let _siteBusy=false;
 async function ensureSiteItemsAuto(){
-  if(_siteBusy||CP?.role!=='مدير'||!allProjects.length) return 0;
+  if(_siteBusy||CP?.role!=='مدير'||!realProjects().length) return 0;
   _siteBusy=true; let n=0;
   try{
-    for(const p of allProjects){
+    for(const p of realProjects()){
       let mb=masterBoqOf(p.id);
       if(!mb){
         const {data,error}=await sb.from('boqs').insert({boq_number:'رئيسية-'+p.id,project_id:p.id,contractor_id:null,kind:'رئيسية',created_by:CU?.id||null}).select().single();
@@ -8428,9 +8439,9 @@ async function ensureSiteItemsAuto(){
 }
 function renderProjectBoq(){
   const el=document.getElementById('pboq-list'); if(!el) return;
-  if(!allProjects.length){el.innerHTML='<div class="empty"><div class="ico">📑</div><p>مفيش مشاريع لسه. ضيف مشروع من "المشاريع ومراكز التكلفة".</p></div>';return;}
+  if(!realProjects().length){el.innerHTML='<div class="empty"><div class="ico">📑</div><p>مفيش مشاريع لسه. ضيف مشروع من "المشاريع ومراكز التكلفة".</p></div>';return;}
   let h='<div class="tbl-wrap"><table><thead><tr><th>المشروع</th><th>البنود</th><th>الأقسام</th><th>الإجمالي التقديري (ج)</th><th></th></tr></thead><tbody>';
-  allProjects.forEach(p=>{
+  realProjects().forEach(p=>{
     const mb=masterBoqOf(p.id), its=mb?allBoqItems.filter(i=>i.boq_id===mb.id):[];
     const secs=[...new Set(its.map(secNameOf))];
     h+=`<tr><td style="font-weight:700">${escHtml(p.name)}</td><td>${its.length}</td><td style="font-size:12px">${secs.map(escHtml).join('، ')||'-'}</td><td>${mb?fnum(boqTotal(mb.id)):'-'}</td><td style="white-space:nowrap">`+
@@ -8457,7 +8468,7 @@ function pboqExport(pid){
 function pboqExportAll(){
   const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
   const used=new Set();
-  allProjects.forEach(p=>{ let nm=String(p.name).replace(/[\\\/?*\[\]:]/g,'_').slice(0,28)||('مشروع'+p.id); while(used.has(nm)) nm=nm.slice(0,25)+'_'+p.id; used.add(nm);
+  realProjects().forEach(p=>{ let nm=String(p.name).replace(/[\\\/?*\[\]:]/g,'_').slice(0,28)||('مشروع'+p.id); while(used.has(nm)) nm=nm.slice(0,25)+'_'+p.id; used.add(nm);
     const ws=XLSX.utils.aoa_to_sheet([['القسم','البند','الوحدة','الكمية','السعر التقديري']].concat(pboqRows(p.id))); ws['!cols']=[{wch:16},{wch:36},{wch:10},{wch:12},{wch:16}]; XLSX.utils.book_append_sheet(wb,ws,nm); });
   if(!wb.SheetNames.length){toast('مفيش مشاريع','error');return;}
   XLSX.writeFile(wb,'المقايسات_كل_المشاريع.xlsx');
@@ -8468,7 +8479,7 @@ const _load37=loadExtractsData;
 loadExtractsData=async function(){
   const ok=await _load37.apply(this,arguments);
   if(ok&&!_siteBusy&&CP?.role==='مدير'){
-    const missing=allProjects.some(p=>{const mb=masterBoqOf(p.id);return !mb||!allBoqItems.some(i=>i.boq_id===mb.id&&String(i.description).trim()===SITE_ITEM);});
+    const missing=realProjects().some(p=>{const mb=masterBoqOf(p.id);return !mb||!allBoqItems.some(i=>i.boq_id===mb.id&&String(i.description).trim()===SITE_ITEM);});
     if(missing){ const n=await ensureSiteItemsAuto(); if(n){ try{renderBoqList();}catch(e){} } }
   }
   return ok;
@@ -8481,6 +8492,34 @@ saveProject=async function(){
   if(isNew&&CP?.role==='مدير'){ try{ await loadExtractsData(); }catch(e){} }
   return r;
 };
+
+
+// ===== v40: projects vs general cost bodies =====
+let _pendingKind='مشروع';
+function projKindSupported(){ return allProjects.some(p=>Object.prototype.hasOwnProperty.call(p,'kind')); }
+function realProjects(){ return allProjects.filter(p=>p.kind!=='عام'); }
+const _openProj40=openProjectModal;
+openProjectModal=function(id,kind){
+  const p=id?allProjects.find(x=>x.id===id):null;
+  _pendingKind=p?(p.kind||'مشروع'):(kind||'مشروع');
+  _openProj40.call(this,id);
+  const gen=_pendingKind==='عام';
+  document.getElementById('pm-title').textContent=(id?'تعديل ':'')+(gen?'جهة عامة':'مشروع')+(id?'':' جديد'+(gen?'ة':''));
+  if(!id&&gen) document.getElementById('pm-code').value='GC'+zpad(nextSeq(allProjects.map(x=>x.code),/^GC(\d+)$/),2);
+};
+async function moveProjKind(id,kind){
+  if(!projKindSupported()){toast('لازم تشغّل ملف SQL الخطوة 9 الأول','error');return;}
+  const p=allProjects.find(x=>x.id===id); if(!p) return;
+  if(kind==='عام'&&allBoqs.some(b=>String(b.project_id)===String(id)&&b.kind!=='رئيسية')&&!confirm('الجهة دي عليها مقايسات فرعية ومستخلصات. هتفضل زي ما هي بس مش هتظهر في اختيار المقايسة. تكمّل؟')) return;
+  if(!confirm('نقل "'+p.name+'" ل'+(kind==='عام'?'الجهات العامة':'المشاريع')+'؟')) return;
+  const {error}=await sb.from('projects').update({kind}).eq('id',id);
+  if(error){toast('خطأ: '+error.message,'error');return;}
+  toast('تم النقل ✅','success');
+  await loadProjects(); populateSelects();
+  try{ await loadExtractsData(); }catch(e){}
+}
+const _showPage40=showPage;
+showPage=function(name){ const r=_showPage40.apply(this,arguments); if(name==='general-cc') renderStructure(); return r; };
 
 </script>
 </body>
