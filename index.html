@@ -332,9 +332,9 @@ tr:hover td{background:#ffffff05;}
           <div class="hub-tile-icon">📒</div>
           <div class="hub-tile-title">دفتر التكاليف</div>
         </div>
-        <div class="hub-tile hub-cyan" onclick="showPage('vendors')">
-          <div class="hub-tile-icon">🤝</div>
-          <div class="hub-tile-title">الأطراف والجهات</div>
+        <div class="hub-tile hub-cyan" onclick="showPage('structure')">
+          <div class="hub-tile-icon">🗂️</div>
+          <div class="hub-tile-title">التكويدات</div>
         </div>
         <div class="hub-tile hub-slate" onclick="showPage('reports')">
           <div class="hub-tile-icon">📑</div>
@@ -492,7 +492,6 @@ tr:hover td{background:#ffffff05;}
               <th style="width:110px;color:#f59e0b">كود الصنف</th>
               <th style="width:100px">الكمية</th>
               <th style="width:100px">الوحدة</th>
-              <th style="width:160px">المورد</th>
               <th style="width:180px">البيان</th>
               <th style="width:40px"></th>
             </tr></thead>
@@ -527,8 +526,10 @@ tr:hover td{background:#ffffff05;}
       <div class="card" style="margin-bottom:16px">
         <div class="card-header"><h3>➕ إدخال عروض جديدة</h3></div>
         <div class="bulk-toolbar">
-          <select id="pq-project"><option value="">اختر المشروع</option></select>
-          <input type="text" id="pq-docnum" placeholder="رقم طلب العروض" style="width:160px" oninput="loadPQDocLinkPreview()">
+          <select id="pq-po" onchange="pqPickPO()" style="min-width:260px"><option value="">اختر طلب التوريد اللي هتسعّره *</option></select>
+          <select id="pq-project" disabled><option value="">المشروع (من الطلب)</option></select>
+          <input type="text" id="pq-docnum" placeholder="رقم طلب التوريد" readonly style="width:160px" oninput="loadPQDocLinkPreview()">
+          <datalist id="pq-vendor-list"></datalist>
           <input type="date" id="pq-date" style="width:150px">
           <input type="text" id="pq-doc-drive-link" placeholder="لينك PDF/الدرايف الخاص بالعروض..." style="width:220px;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
           <button class="btn btn-ghost btn-sm" onclick="savePQDocLink()">💾 حفظ اللينك</button>
@@ -536,7 +537,7 @@ tr:hover td{background:#ffffff05;}
           <button class="btn btn-ghost" onclick="clearPQRows()">🗑️ مسح</button>
         </div>
         <div class="tbl-wrap"><table class="grid-table"><thead><tr><th style="width:30px">#</th><th style="min-width:180px">اسم الصنف</th><th style="width:110px;color:#f59e0b">الكود</th><th style="width:90px">الكمية</th><th style="width:90px">الوحدة</th><th style="width:150px">مورد 1</th><th style="width:100px">سعره</th><th style="width:150px">مورد 2</th><th style="width:100px">سعره</th><th style="width:150px">مورد 3</th><th style="width:100px">سعره</th><th style="width:150px">مورد 4</th><th style="width:100px">سعره</th><th style="width:160px">البيان</th><th style="width:40px"></th></tr></thead><tbody id="pq-tbody"></tbody></table></div>
-        <button class="add-row-btn" onclick="addPQRow()">➕ إضافة صنف</button>
+        <div style="font-size:12px;color:var(--text3);padding:6px 4px">العروض بتتسحب من طلب توريد. مفيش عرض من غير طلب. اسم المورد بيتكتب عادي، مش لازم يكون متكوّد.</div>
       </div>
       <div class="card">
         <div class="card-header"><h3>📊 جدول المقارنة</h3><div class="card-actions"><select id="pq-proj-filter" onchange="filterPQ()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><option value="">كل المشاريع</option></select><input type="text" id="pq-search" placeholder="بحث..." oninput="filterPQ()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:160px"></div></div>
@@ -666,15 +667,13 @@ tr:hover td{background:#ffffff05;}
     </div>
 
     <!-- PROJECTS -->
-    <div class="page" id="page-projects">
-      <div class="page-header"><div><h2>المشاريع والمخازن</h2><p>تكويد المشاريع ومخازنها</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="downloadSetupTemplate('projects')">📥 Template Excel</button><button class="btn btn-ghost" onclick="codingBackup('المشاريع')">📤 تصدير Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('projects')">📤 رفع Excel</button><button class="btn btn-accent" onclick="openProjectModal()">➕ مشروع جديد</button></div>
+    <div class="page" id="page-structure">
+      <div class="page-header"><div><h2>المشاريع والهيكل</h2><p>مشروع ← عمارة / منطقة ← وحدة. الأكواد أوتوماتيك وكل مستوى بيورّث الأعلى منه. كل التكلفة بتتربط بالمشروع وبمركز التكلفة.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-accent" onclick="openProjectModal()">➕ مشروع جديد</button><button class="btn btn-ghost" onclick="codingBackup('المشاريع')">📤 تصدير المشاريع</button><button class="btn btn-ghost" onclick="codingBackup('مراكز التكلفة')">📤 تصدير مراكز التكلفة</button><button class="btn btn-ghost" onclick="showPage('coding-import')">📥 رفع من Excel</button></div>
       </div>
-      <div class="card">
-        <div id="projects-table"><div class="loading"><div class="spinner"></div></div></div>
-      </div>
+      <div class="card"><div id="structure-tree"><div class="empty"><p>لا توجد مشاريع بعد. دوس "مشروع جديد".</p></div></div></div>
     </div>
-
+    <div class="page" id="page-projects" style="display:none !important"><div id="projects-table"></div></div>
     <!-- COST CENTERS -->
     <div class="page" id="page-coding-import">
       <div class="page-header"><div><h2>رفع التكويدات (ملف واحد)</h2><p>مشاريع ← مراكز تكلفة ← مجموعات ← أصناف (مربوطة بمجموعتها) + الأطراف (موردين ومقاولين في قائمة واحدة)</p></div>
@@ -696,32 +695,10 @@ tr:hover td{background:#ffffff05;}
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-accent" onclick="codingReportLoad()">🔄 تحديث</button><button class="btn btn-ghost" onclick="codingReportExport()">📤 Excel</button></div></div>
       <div class="card" style="padding:14px"><div id="coding-report-out"></div></div>
     </div>
-    <div class="page" id="page-cost-centers">
-      <div class="page-header"><div><h2>مراكز التكلفة</h2><p>تكويد مراكز التكلفة (مستويين)</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost" onclick="downloadSetupTemplate('cc')">📥 Template Excel</button><button class="btn btn-ghost" onclick="codingBackup('مراكز التكلفة')">📤 تصدير Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('cc')">📤 رفع Excel</button>
-          <button class="btn btn-accent" onclick="openCCModal(1)">➕ مركز تكلفة 1 (عمارة/مشروع)</button>
-          <button class="btn btn-success" onclick="openCCModal(2)">➕ مركز تكلفة 2 (شقة/وحدة)</button>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-header">
-          <h3>مراكز التكلفة</h3>
-          <div class="card-actions">
-            <select id="cc-level-filter" onchange="renderCCTable()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
-              <option value="">الكل</option>
-              <option value="1">مستوى 1 فقط</option>
-              <option value="2">مستوى 2 فقط</option>
-            </select>
-          </div>
-        </div>
-        <div id="cc-table"><div class="loading"><div class="spinner"></div></div></div>
-      </div>
-    </div>
-
+    <div class="page" id="page-cost-centers" style="display:none !important"><select id="cc-level-filter"></select><div id="cc-table"></div></div>
     <!-- VENDORS -->
     <div class="page" id="page-vendors">
-      <div class="page-header"><div><h2>الأطراف والجهات</h2><p>تكويد أي طرف له علاقة بالسيستم (موردين، مقاولين، وأنواع تانية لاحقًا)</p></div>
+      <div class="page-header"><div><h2>الموردين والمقاولين</h2><p>قائمة واحدة. بتتكوّد بس لما تشتري من الطرف أو تتعاقد معاه</p></div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-accent" onclick="openVendorModal('مورد')">➕ مورد جديد</button>
           <button class="btn btn-success" onclick="openVendorModal('مقاول')">➕ مقاول جديد</button>
@@ -1196,7 +1173,7 @@ tr:hover td{background:#ffffff05;}
 
 <div class="modal-overlay" id="vendors-import-modal">
   <div class="modal" style="width:760px;max-width:95vw">
-    <div class="modal-header"><h3>استيراد الأطراف من Excel</h3><button class="modal-close" onclick="closeModal('vendors-import-modal')">✕</button></div>
+    <div class="modal-header"><h3>استيراد الموردين والمقاولين من Excel</h3><button class="modal-close" onclick="closeModal('vendors-import-modal')">✕</button></div>
     <div class="modal-body"><div id="vendors-import-preview"></div></div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="closeModal('vendors-import-modal')">إلغاء</button>
@@ -1435,7 +1412,7 @@ async function showApp(){
 // الأدوار والصلاحيات: بتتقرا من جدول role_perms في Supabase وبتتعدل من شاشة "الصلاحيات". المدير له كل حاجة دايمًا.
 const ROLES=['مدير','أمين مخزن','محاسب مخزن','محاسب تكاليف','محاسب عهد','مدير مالي'];
 const PERM_MODULES=[
-  ['coding','التكويد (الأصناف، المجموعات، المشاريع، الأطراف، مراكز التكلفة، الشجرة)'],
+  ['coding','التكويدات (المشاريع، مراكز التكلفة، المجموعات، الأصناف، الموردين والمقاولين، شجرة الحسابات)'],
   ['warehouse','المخزن (الحركات، الأرصدة، طلبات التوريد)'],
   ['warehouse_prices','أسعار وقيم المخزن'],
   ['extracts','المستخلصات والمقايسات وأذون الصرف'],
@@ -1482,7 +1459,7 @@ function needPerm(mod,act,msg){
 function canLedgerType(t,act){ return can(t==='مستخلص'?'ledger_extracts':'ledger_general',act||'view'); }
 function lgAllowedTypes(act){ return LEDGER_TYPES.filter(t=>canLedgerType(t,act||'view')); }
 const PAGE_MODULE={
-  'coa':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
+  'coa':'coding','structure':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
   'purchase-orders':'warehouse','bulk-movement':'warehouse','movements':'warehouse','inventory':'warehouse',
   'extracts':'extracts','boqs':'extracts','vouchers':'extracts','rep-ex':'extracts','cost-reports':'extracts','extract-sheet':'extracts','extract-voucher':'extracts',
   'dashboard':'dashboard','reports':'reports','analytics':'reports','coa-statement':'reports','users':'users','perms':'users'
@@ -1612,12 +1589,11 @@ const NAV_STRUCTURE=[
     {page:'ledger', icon:'📒', label:'دفتر التكاليف'},
     {page:'rep-lg', icon:'📑', label:'تقارير الدفتر'},
   ]},
-  {type:'module', key:'setup', icon:'🤝', label:'الأطراف والتكويد', children:[
-    {page:'vendors', icon:'🤝', label:'الأطراف والجهات'},
-    {page:'projects', icon:'🏗️', label:'المشاريع والمخازن'},
-    {page:'cost-centers', icon:'💼', label:'مراكز التكلفة'},
-    {page:'items', icon:'🗂️', label:'الأصناف'},
+  {type:'module', key:'setup', icon:'🗂️', label:'التكويدات', children:[
+    {page:'structure', icon:'🏗️', label:'المشاريع ومراكز التكلفة'},
     {page:'groups', icon:'📁', label:'المجموعات'},
+    {page:'items', icon:'🗃️', label:'الأصناف'},
+    {page:'vendors', icon:'🤝', label:'الموردين والمقاولين'},
     {page:'coding-import', icon:'📥', label:'رفع التكويدات (ملف واحد)'},
     {page:'coding-report', icon:'📊', label:'تقرير التكويد والتكلفة'},
   ]},
@@ -4498,7 +4474,7 @@ function renderExtractSheet(){
           :'<button class="btn btn-ghost" onclick="saveExtract().then(ok=>ok&&toast(\'✅ تم حفظ المسودة\',\'success\'))">💾 حفظ مسودة</button><button class="btn btn-success" onclick="approveExtract()">✅ اعتماد المستخلص</button>');
   root.innerHTML=`<div class="page-header"><div><h2>مستخلص أعمال رقم ${ex.extract_number} ${st}</h2><p>مقايسة ${escHtml(boq.boq_number||'')} — ${escHtml(boq.projects?.name||'')}</p></div><div style="display:flex;gap:8px;flex-wrap:wrap">${btns}</div></div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px">
-    ${hb([['المطور',COMPANY_NAME],['المشروع',escHtml(boq.projects?.name||'-')],['المقاول',escHtml(boq.vendors?.name||'-')]])}
+    ${hb([['المطور',COMPANY_NAME],['المشروع',escHtml(boq.projects?.name||'-')],['المقاول',escHtml(bo(q.vendors?.name||q.vendor_name||'-'))]])}
     ${hb([['مستخلص اعمال رقم',ex.extract_number],['بداية العمل',boq.start_date||'-'],['نهاية المشروع',boq.end_date||'-']])}
     ${hb([['التاريخ',inp(ex.extract_date,"xsField('extract_date',this.value)",140,'date')],['الاعمال من',inp(ex.period_from,"xsField('period_from',this.value)",140,'date')],['حتى',inp(ex.period_to,"xsField('period_to',this.value)",140,'date')]])}
   </div>
@@ -5007,7 +4983,7 @@ async function saveSetupImport(){
 
 // ===== رفع التكويدات (ملف واحد) + نسخة احتياطية =====
 const CODING_SHEETS={projects:['المشاريع','مشاريع'],cc:['مراكز التكلفة','مراكز تكلفة'],groups:['المجموعات','مجموعات'],items:['الأصناف','أصناف'],vendors:['الأطراف','الموردين','الموردين والمقاولين','الأطراف والجهات']};
-const CODING_LABEL={projects:'المشاريع',cc:'مراكز التكلفة',groups:'المجموعات',items:'الأصناف',vendors:'الأطراف'};
+const CODING_LABEL={projects:'المشاريع',cc:'مراكز التكلفة',groups:'المجموعات',items:'الأصناف',vendors:'الموردين والمقاولين'};
 let codingImp={raw:{},res:{}};
 function codingFindSheet(wb,names){
   const norm=x=>normAr(x);
@@ -6936,7 +6912,7 @@ function renderPOTable(data){
     document.getElementById('po-table').innerHTML='<div class="empty"><div class="ico">🛒</div><p>لا توجد طلبات</p></div>';
     document.getElementById('po-pag').innerHTML='';return;
   }
-  let h='<div class="tbl-wrap"><table><thead><tr><th>رقم الطلب</th><th>الصنف</th><th>الكود</th><th>المشروع</th><th>المورد</th><th>مطلوب</th><th>وصل</th><th>باقي</th><th>%</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
+  let h='<div class="tbl-wrap"><table><thead><tr><th>رقم الطلب</th><th>الصنف</th><th>الكود</th><th>المشروع</th><th>مطلوب</th><th>وصل</th><th>باقي</th><th>%</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
   slice.forEach(p=>{
     const remaining=p.qty_requested-p.qty_received;
     const pct=p.qty_requested>0?Math.round((p.qty_received/p.qty_requested)*100):0;
@@ -6946,7 +6922,6 @@ function renderPOTable(data){
       <td>${p.items?.name||'-'}</td>
       <td style="font-family:monospace;font-size:11px;color:#f59e0b">${p.items?.code||'-'}</td>
       <td>${p.projects?.name||'-'}</td>
-      <td>${p.vendors?.name||'-'}</td>
       <td style="font-weight:700">${p.qty_requested} ${p.items?.unit||''}</td>
       <td style="color:#10b981;font-weight:700">${p.qty_received} ${p.items?.unit||''}</td>
       <td style="color:${remaining>0?'#ef4444':'#10b981'};font-weight:700">${remaining} ${p.items?.unit||''}</td>
@@ -7002,9 +6977,6 @@ function renderPORows(){
       <td><span id="po-item-code-${i}" style="font-family:monospace;font-size:12px;color:#f59e0b;font-weight:700">${row.item_code||''}</span></td>
       <td><input type="number" value="${row.qty||''}" min="0.01" step="0.01" placeholder="0" oninput="poBulkRows[${i}].qty=this.value"></td>
       <td><input type="text" value="${row.unit||''}" placeholder="وحدة" style="text-align:center;color:#f59e0b" oninput="poBulkRows[${i}].unit=this.value"></td>
-      <td><select onchange="poBulkRows[${i}].vendor_id=this.value" style="width:100%">
-        <option value="">اختر المورد</option>${venOpts}
-      </select></td>
       <td><input type="text" value="${row.notes||''}" placeholder="البيان..." oninput="poBulkRows[${i}].notes=this.value"></td>
       <td><button class="btn btn-danger btn-sm" onclick="removePORow(${i})">✕</button></td>
     </tr>`;
@@ -7052,7 +7024,7 @@ async function saveBulkPOs(){
       item_id:parseInt(row.item_id),
       qty_requested:parseFloat(row.qty),
       project_id,
-      vendor_id:parseInt(row.vendor_id)||null,
+      vendor_id:null,
       notes:row.notes||null,
       created_by:CU.id
     };
@@ -7529,9 +7501,9 @@ function filterPQ(){
   const proj=document.getElementById('pq-proj-filter')?.value||'';
   const groups={};
   allPQ.forEach(q=>{
-    const key=(q.item_id||0)+'_'+(q.project_id||0);
-    if(!groups[key])groups[key]={item:q.items?.name||'-',code:q.items?.code||'-',unit:q.items?.unit||'-',project:q.projects?.name||'-',project_id:q.project_id,qty:q.qty,quotes:[]};
-    groups[key].quotes.push({vendor:q.vendors?.name||'-',price:q.unit_price});
+    const key=(q.item_id||0)+'_'+(q.project_id||0)+'_'+(q.po_doc||'');
+    if(!groups[key])groups[key]={item:q.items?.name||'-',code:q.items?.code||'-',unit:q.items?.unit||'-',project:(q.projects?.name||'-')+(q.po_doc?' | '+q.po_doc:''),project_id:q.project_id,qty:q.qty,quotes:[]};
+    groups[key].quotes.push({vendor:(q.vendors?.name||q.vendor_name||'-'),price:q.unit_price});
   });
   let filtered=Object.values(groups).filter(g=>{
     if(s&&!g.item.toLowerCase().includes(s)&&!g.code.includes(s))return false;
@@ -7646,7 +7618,7 @@ async function savePQDocLink(){
 }
 function printPriceComparison(){
   const groups={};
-  allPQ.forEach(q=>{const key=(q.item_id||0)+'_'+(q.project_id||0);if(!groups[key])groups[key]={item:q.items?.name||'-',code:q.items?.code||'-',unit:q.items?.unit||'-',project:q.projects?.name||'-',qty:q.qty,quotes:[]};groups[key].quotes.push({vendor:q.vendors?.name||'-',price:q.unit_price});});
+  allPQ.forEach(q=>{const key=(q.item_id||0)+'_'+(q.project_id||0)+'_'+(q.po_doc||'');if(!groups[key])groups[key]={item:q.items?.name||'-',code:q.items?.code||'-',unit:q.items?.unit||'-',project:q.projects?.name||'-',qty:q.qty,quotes:[]};groups[key].quotes.push({vendor:(q.vendors?.name||q.vendor_name||'-'),price:q.unit_price});});
   let rows='';
   Object.values(groups).forEach((g,idx)=>{
     const prices=g.quotes.map(x=>x.price).filter(Boolean);const minPrice=prices.length?Math.min(...prices):0;const best=g.quotes.find(x=>x.price===minPrice);const q=g.quotes;
@@ -8128,6 +8100,157 @@ validateVendorsImport=function(raw,ctx){
     r.code=pf+zpad(cnt[pf]++,3); r.errors=r.errors.filter(e=>e!=='الكود ناقص'); r.ok=r.errors.length===0; r.auto=true;});
   return out;
 };
+
+
+// ===== v30 =====
+// --- quotes pulled from a supply request
+let pqPOs=[];
+async function pqLoadPOs(){
+  const {data}=await sb.from('purchase_orders').select('id,doc_number,po_number,project_id,item_id,qty_requested,notes,status,items(name,code,unit),projects(name)').neq('status','ملغي').order('created_at',{ascending:false}).limit(3000);
+  pqPOs=data||[];
+  const g={}; pqPOs.forEach(p=>{const k=p.doc_number||p.po_number; if(!g[k]) g[k]={n:0,proj:p.projects?.name||'-'}; g[k].n++;});
+  const sel=document.getElementById('pq-po'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">اختر طلب التوريد اللي هتسعّره *</option>'+Object.keys(g).map(k=>`<option value="${escHtml(k)}">${escHtml(k)} | ${escHtml(g[k].proj)} | ${g[k].n} صنف</option>`).join('');
+  sel.value=cur;
+  const dl=document.getElementById('pq-vendor-list'); if(dl) dl.innerHTML=allVendors.map(v=>`<option value="${escHtml(v.name)}">`).join('');
+}
+function pqPickPO(){
+  const k=document.getElementById('pq-po').value;
+  const lines=pqPOs.filter(p=>(p.doc_number||p.po_number)===k);
+  pqRows=lines.map(p=>({item_id:p.item_id,item_name:p.items?.name||'',item_code:p.items?.code||'',qty:p.qty_requested,unit:p.items?.unit||'',
+    v1_id:'',v1_price:'',v2_id:'',v2_price:'',v3_id:'',v3_price:'',v4_id:'',v4_price:'',notes:p.notes||'',_proj:p.project_id}));
+  const pr=document.getElementById('pq-project'); if(pr){pr.innerHTML='<option value="">المشروع (من الطلب)</option>'+allProjects.map(x=>`<option value="${x.id}">${escHtml(x.name)}</option>`).join('');pr.value=lines[0]?.project_id||'';}
+  const dn=document.getElementById('pq-docnum'); if(dn){dn.value=k||'';}
+  loadPQDocLinkPreview();
+  renderPQRows();
+}
+initPQBulk=function(){ pqLoadPOs(); if(!pqRows.length) pqRows=[]; renderPQRows(); };
+addPQRow=function(){};
+clearPQRows=function(){pqRows=[];const s=document.getElementById('pq-po');if(s)s.value='';const d=document.getElementById('pq-docnum');if(d)d.value='';renderPQRows();};
+renderPQRows=function(){
+  let h='';
+  const vi=(i,n)=>`<td><input type="text" list="pq-vendor-list" value="${escHtml(pqRows[i]['v'+n+'_name']||'')}" placeholder="مورد ${n}" oninput="pqRows[${i}].v${n}_name=this.value" style="width:100%"></td>
+      <td><input type="number" value="${pqRows[i]['v'+n+'_price']||''}" min="0" step="0.01" placeholder="0" oninput="pqRows[${i}].v${n}_price=this.value"></td>`;
+  pqRows.forEach((row,i)=>{
+    h+=`<tr><td style="text-align:center;color:var(--text3);font-size:12px">${i+1}</td>
+      <td style="font-weight:600">${escHtml(row.item_name||'')}</td>
+      <td><span style="font-family:monospace;font-size:12px;color:#f59e0b;font-weight:700">${escHtml(row.item_code||'')}</span></td>
+      <td>${row.qty||''}</td><td style="text-align:center;color:#f59e0b">${escHtml(row.unit||'')}</td>
+      ${vi(i,1)}${vi(i,2)}${vi(i,3)}${vi(i,4)}
+      <td><input type="text" value="${escHtml(row.notes||'')}" placeholder="البيان..." oninput="pqRows[${i}].notes=this.value"></td>
+      <td><button class="btn btn-danger btn-sm" title="شيل الصنف من العرض" onclick="pqRows.splice(${i},1);renderPQRows()">✕</button></td></tr>`;
+  });
+  if(!pqRows.length) h='<tr><td colspan="15" style="text-align:center;color:var(--text3);padding:18px">اختار طلب التوريد من فوق وهتظهر أصنافه هنا. اكتب اسم المورد وسعره قدام كل صنف.</td></tr>';
+  const el=document.getElementById('pq-tbody'); if(el) el.innerHTML=h;
+};
+savePriceQuotes=async function(){
+  const po=document.getElementById('pq-po')?.value;
+  if(!po){toast('اختر طلب التوريد الأول. مفيش عرض سعر من غير طلب توريد','error');return;}
+  const project_id=parseInt(document.getElementById('pq-project')?.value)||null;
+  const pq_date=document.getElementById('pq-date')?.value;
+  const norm=x=>String(x||'').trim().toLowerCase();
+  const toInsert=[];
+  pqRows.forEach(row=>{
+    if(!row.item_id||!row.qty)return;
+    [1,2,3,4].forEach(n=>{
+      const nm=String(row['v'+n+'_name']||'').trim(), pr=parseFloat(row['v'+n+'_price']);
+      if(nm&&pr>0){
+        const cv=allVendors.find(v=>norm(v.name)===norm(nm));
+        const rec={item_id:parseInt(row.item_id),project_id,vendor_id:cv?cv.id:null,vendor_name:nm,qty:parseFloat(row.qty),unit_price:pr,notes:row.notes||null,ref_number:po,po_doc:po,created_by:CU.id};
+        if(pq_date) rec.created_at=new Date(pq_date).toISOString();
+        toInsert.push(rec);
+      }
+    });
+  });
+  if(!toInsert.length){toast('اكتب اسم مورد وسعر لصنف واحد على الأقل','error');return;}
+  const {error}=await sb.from('price_quotes').insert(toInsert);
+  if(error){toast('خطأ: '+error.message+schemaHint(error.message)+' (شغّل step5-quotes.sql)','error');return;}
+  toast('✅ تم حفظ '+toInsert.length+' عرض سعر على طلب '+po,'success');
+  clearPQRows();
+  const l=document.getElementById('pq-doc-drive-link'); if(l) l.value='';
+  await loadPriceQuotes();
+};
+// --- parties: one list, one button, type chosen inside the form
+(function(){
+  const t=document.getElementById('vm-type');
+  if(t&&t.tagName==='INPUT'){
+    const sel=document.createElement('select'); sel.id='vm-type';
+    sel.innerHTML='<option value="مورد">مورد</option><option value="مقاول">مقاول</option>';
+    sel.onchange=function(){ if(editVendorId) return; const pf=sel.value==='مورد'?'V':'C'; document.getElementById('vm-code').value=pf+zpad(nextSeq(allVendors.map(v=>v.code),new RegExp('^'+pf+'(\\d+)$')),3); };
+    const lab=document.createElement('div'); lab.className='form-group'; lab.innerHTML='<label>نوع الطرف *</label>'; lab.appendChild(sel);
+    t.replaceWith(lab);
+  }
+  const b=document.getElementById('vm-type-badge'); if(b) b.style.display='none';
+})();
+const _openVend30=openVendorModal;
+openVendorModal=function(type,id){
+  _openVend30.apply(this,arguments);
+  const sel=document.getElementById('vm-type');
+  if(sel){ if(id){const v=allVendors.find(x=>x.id===id); sel.value=v?.type||'مورد';} else sel.value=type||'مورد'; sel.dispatchEvent(new Event('change')); }
+  const b=document.getElementById('vm-type-badge'); if(b) b.style.display='none';
+  document.getElementById('vm-title').textContent=id?'تعديل طرف':'طرف جديد';
+};
+// --- project structure
+function ccKids(pid){return allCostCenters.filter(c=>String(c.parent_id)===String(pid));}
+function renderStructure(){
+  const box=document.getElementById('structure-tree'); if(!box) return;
+  if(!allProjects.length){box.innerHTML='<div class="empty"><p>لا توجد مشاريع بعد. دوس "مشروع جديد".</p></div>';return;}
+  let h='';
+  allProjects.forEach(p=>{
+    const l1=allCostCenters.filter(c=>(c.level||1)===1&&String(c.project_id)===String(p.id));
+    h+=`<div style="border:1px solid var(--border);border-radius:12px;margin-bottom:12px;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 14px;background:var(--bg3)">
+        <div><span style="font-family:monospace;color:#f59e0b;font-weight:800">${escHtml(p.code||'-')}</span> <b style="margin-right:8px">🏗️ ${escHtml(p.name)}</b> <span style="font-size:12px;color:var(--text3)">المخزن: ${escHtml(p.warehouse_name||'-')}</span></div>
+        <div style="display:flex;gap:6px"><button class="btn btn-accent btn-sm" onclick="openCCModal(1,null,${p.id})">➕ عمارة / منطقة</button><button class="btn btn-ghost btn-sm" onclick="openProjectModal(${p.id})">✏️</button><button class="btn btn-danger btn-sm" onclick="deleteProject(${p.id})">🗑️</button></div></div>`;
+    if(!l1.length) h+='<div style="padding:8px 14px;font-size:12px;color:var(--text3)">مفيش عمارات / مناطق لسه</div>';
+    l1.forEach(c=>{
+      h+=`<div style="padding:8px 14px 4px 14px;margin-right:18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div><span style="font-family:monospace;color:#3b82f6">${escHtml(c.code||'-')}</span> <b style="margin-right:6px">🏢 ${escHtml(c.name)}</b></div>
+        <div style="display:flex;gap:6px"><button class="btn btn-success btn-sm" onclick="openCCModal(2,null,${p.id},${c.id})">➕ وحدة</button><button class="btn btn-ghost btn-sm" onclick="openCCModal(1,${c.id})">✏️</button><button class="btn btn-danger btn-sm" onclick="deleteCC(${c.id})">🗑️</button></div></div>`;
+      ccKids(c.id).forEach(u=>{
+        h+=`<div style="padding:4px 14px;margin-right:48px;display:flex;justify-content:space-between;align-items:center;font-size:13px"><div><span style="font-family:monospace;color:#10b981">${escHtml(u.code||'-')}</span> <span style="margin-right:6px">🏠 ${escHtml(u.name)}</span></div>
+          <div style="display:flex;gap:6px"><button class="btn btn-ghost btn-sm" onclick="openCCModal(2,${u.id})">✏️</button><button class="btn btn-danger btn-sm" onclick="deleteCC(${u.id})">🗑️</button></div></div>`;
+      });
+    });
+    h+='</div>';
+  });
+  const orphan=allCostCenters.filter(c=>(c.level||1)===1&&!c.project_id);
+  if(orphan.length) h+='<div style="padding:10px 14px;border:1px dashed #f59e0b;border-radius:12px;font-size:13px">⚠️ مراكز تكلفة مش مربوطة بمشروع: '+orphan.map(c=>escHtml(c.code||'')+' '+escHtml(c.name)+` <a href="#" onclick="openCCModal(1,${c.id});return false">ربط</a>`).join(' | ')+'</div>';
+  box.innerHTML=h;
+}
+const _rpt30=renderProjectsTable; renderProjectsTable=function(){_rpt30.apply(this,arguments);renderStructure();};
+const _rcc30=renderCCTable; renderCCTable=function(){_rcc30.apply(this,arguments);renderStructure();};
+const _showPage30=showPage; showPage=function(name){_showPage30.apply(this,arguments);if(name==='structure')renderStructure();};
+// project codes: P01. cost centers: P01-B01, units P01-B01-001
+const _openCC30=openCCModal;
+openCCModal=function(level,id,projId,parentId){
+  _openCC30.apply(this,[level,id]);
+  const lv=id?(allCostCenters.find(x=>x.id===id)?.level||1):level;
+  if(!id){
+    if(parentId){ const par=allCostCenters.find(x=>x.id===parentId); document.getElementById('cc-project').value=par?.project_id||projId||''; document.getElementById('cc-parent').value=parentId; autoCCChildCode(); }
+    else { if(projId) document.getElementById('cc-project').value=projId; document.getElementById('cc-code').value=''; autoCCL1Code(); }
+    document.getElementById('cc-project').onchange=autoCCL1Code;
+  }
+  if(lv===1){const l=document.querySelector('#cc-modal label[for=cc-project]');}
+};
+function autoCCL1Code(){
+  if(editCCId||(parseInt(document.getElementById('cc-level').value)||1)!==1) return;
+  const pid=document.getElementById('cc-project').value, p=allProjects.find(x=>String(x.id)===String(pid));
+  if(!p||!p.code){document.getElementById('cc-code').value='';return;}
+  const pc=String(p.code).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  document.getElementById('cc-code').value=p.code+'-B'+zpad(nextSeq(allCostCenters.filter(c=>String(c.project_id)===String(pid)&&(c.level||1)===1).map(c=>c.code),new RegExp('^'+pc+'-B(\\d+)$')),2);
+}
+const _saveCC30=saveCC;
+saveCC=async function(){
+  const level=parseInt(document.getElementById('cc-level').value)||1;
+  if(level===1&&!document.getElementById('cc-project').value){toast('اختار المشروع الأول. كل مركز تكلفة لازم يتبع مشروع','error');return;}
+  if(level===2){const par=allCostCenters.find(x=>String(x.id)===String(document.getElementById('cc-parent').value)); if(par&&par.project_id) document.getElementById('cc-project').value=par.project_id;}
+  return _saveCC30.apply(this,arguments);
+};
+// hide "load receipt for edit" from storekeepers (price entry is for admin / warehouse accountant)
+const _updBulkType30=updateBulkType;
+updateBulkType=function(){_updBulkType30.apply(this,arguments);const b=document.getElementById('bulk-load-edit-btn');if(b) b.style.display=canPrice()?'':'none';};
 
 </script>
 </body>
