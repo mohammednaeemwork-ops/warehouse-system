@@ -8521,6 +8521,90 @@ async function moveProjKind(id,kind){
 const _showPage40=showPage;
 showPage=function(name){ const r=_showPage40.apply(this,arguments); if(name==='general-cc') renderStructure(); return r; };
 
+
+// ===== v41: receipts Excel upload = one separate receipt per document number =====
+function xlDateISO(v){
+  if(v===null||v===undefined||v==='') return '';
+  if(v instanceof Date&&!isNaN(v)) return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
+  if(typeof v==='number'){ const o=XLSX.SSF.parse_date_code(v); if(o) return o.y+'-'+String(o.m).padStart(2,'0')+'-'+String(o.d).padStart(2,'0'); }
+  const t=String(v).trim(); const d=new Date(t); if(!isNaN(d)) return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  return '';
+}
+let recImport=null;
+const _importXl41=importFromExcel;
+importFromExcel=function(e){
+  const type=document.getElementById('bulk-type').value;
+  if(type!=='وارد'||(typeof editDocMode!=='undefined'&&editDocMode)) return _importXl41.apply(this,arguments);
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    try{
+      const wb=XLSX.read(ev.target.result,{type:'array',cellDates:true});
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      const sh=whNoPrice()?-1:0, groups=[]; let cur=null, lastDoc='', lastProj='', lastDate='';
+      rows.slice(1).forEach((r,idx)=>{
+        if(!r.some(c=>String(c).trim()!=='')) return;
+        const code=String(r[3]||'').trim(), name=String(r[4]||'').trim();
+        if(!code&&!name) return;
+        let doc=String(r[1]||'').trim(); if(!doc) doc=lastDoc; lastDoc=doc;
+        const proj=String(r[2]||'').trim()||lastProj; if(String(r[2]||'').trim()) lastProj=proj;
+        const date=xlDateISO(r[0])||lastDate; if(xlDateISO(r[0])) lastDate=date;
+        let g=groups.find(x=>x.doc===doc&&x.doc!==''); if(!g||(doc==='')){ g={doc,proj,date,sup:'',rows:[],bad:0,line:idx+2}; groups.push(g); }
+        if(!g.sup) g.sup=String(r[8+sh]||'').trim();
+        const item=allItems.find(x=>x.code===code||x.name===name);
+        if(!item) g.bad++;
+        g.rows.push({item_id:item?.id||'',item_name:item?.name||name,item_code:item?.code||code,qty:r[5]||'',unit:r[7+sh]||item?.unit||'',
+          price:whNoPrice()?'':(r[6]||''),supplier:r[8+sh]||'',max_qty:r[9+sh]||'',notes:r[10+sh]||''});
+      });
+      if(!groups.length){toast('الملف فاضي أو الأعمدة مش زي الـ Template','error'); return;}
+      const docs=groups.map(g=>g.doc).filter(Boolean);
+      let existing=new Set();
+      if(docs.length){ const {data}=await sb.from(MOV_READ).select('doc_number').in('doc_number',docs).limit(5000); (data||[]).forEach(m=>existing.add(m.doc_number)); }
+      groups.forEach(g=>{
+        g.errs=[];
+        g.project=allProjects.find(p=>normAr(p.name)===normAr(g.proj)||(p.code&&normAr(p.code)===normAr(g.proj)))||(g.proj?null:allProjects.find(p=>String(p.id)===String(document.getElementById('bulk-project').value)));
+        if(!g.project) g.errs.push('المشروع "'+(g.proj||'فاضي')+'" مش موجود');
+        g.vendor=allVendors.find(v=>g.sup&&(normAr(v.name)===normAr(g.sup)||(v.code&&normAr(v.code)===normAr(g.sup))));
+        if(!g.vendor) g.errs.push('المورد "'+(g.sup||'فاضي')+'" مش موجود في الموردين');
+        if(g.doc&&existing.has(g.doc)) g.errs.push('رقم الإذن مسجل قبل كده');
+        if(!g.rows.some(r=>r.item_id&&parseFloat(r.qty)>0)) g.errs.push('مفيش صنف صالح');
+      });
+      recImport=groups; showRecImportPreview();
+    }catch(err){ toast('خطأ في قراءة الملف: '+(err.message||err),'error'); }
+  };
+  reader.readAsArrayBuffer(file); e.target.value='';
+};
+function showRecImportPreview(){
+  let box=document.getElementById('rec-import-box'); if(box) box.remove();
+  const G=recImport, ok=G.filter(g=>!g.errs.length).length;
+  box=document.createElement('div'); box.id='rec-import-box';
+  box.style.cssText='position:fixed;inset:0;z-index:99998;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
+  let h=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:6px">استيراد إذون إضافة (إذن مستقل لكل رقم)</h3><div style="margin-bottom:10px">هيتعمل <b style="color:#10b981">${ok}</b> إذن مستقل${G.length-ok?` &nbsp; وهيتخطى <b style="color:#ef4444">${G.length-ok}</b> فيهم مشكلة`:''}</div><div class="tbl-wrap"><table><thead><tr><th>رقم الإذن</th><th>التاريخ</th><th>المشروع</th><th>المورد</th><th>الأصناف</th><th>الحالة</th></tr></thead><tbody>`;
+  G.forEach(g=>{ h+=`<tr><td style="font-weight:700">${escHtml(g.doc||'(تلقائي)')}</td><td>${escHtml(g.date||'-')}</td><td>${escHtml(g.project?.name||g.proj||'-')}</td><td>${escHtml(g.vendor?.name||g.sup||'-')}</td><td>${g.rows.length}${g.bad?` <span style="color:#f59e0b">(${g.bad} صنف مش متعرّف)</span>`:''}</td><td style="color:${g.errs.length?'#ef4444':'#10b981'};font-size:12px">${g.errs.length?escHtml(g.errs.join('، ')):'جاهز'}</td></tr>`; });
+  h+=`</tbody></table></div><div style="margin-top:12px;font-size:12px;color:var(--text3)">الضريبة 14% والخصم زي الافتراضي لكل إذن. الأصناف اللي مش متعرّفة بتتخطى. الإذن اللي فيه مشكلة مش بيتسجل.</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-accent" id="rec-import-go" ${ok?'':'disabled'} onclick="runRecImport()">✅ سجّل ${ok} إذن</button><button class="btn btn-ghost" onclick="document.getElementById('rec-import-box').remove()">إلغاء</button></div></div>`;
+  box.innerHTML=h; document.body.appendChild(box);
+}
+async function runRecImport(){
+  const G=recImport.filter(g=>!g.errs.length); const btn=document.getElementById('rec-import-go'); if(btn){btn.disabled=true;btn.textContent='جاري التسجيل...';}
+  const done=[], failed=[];
+  for(const g of G){
+    clearBulkRows();
+    bulkRows=g.rows.map(r=>Object.assign({},r)); renderBulkRows();
+    document.getElementById('bulk-project').value=g.project.id;
+    document.getElementById('bulk-date').value=g.date||'';
+    const sup=document.getElementById('bulk-supplier'); if(sup){ sup.value=g.vendor.id; sup.dispatchEvent(new Event('change',{bubbles:true})); }
+    if(g.doc) document.getElementById('bulk-doc').value=g.doc; else { await autoGenDocNum(); }
+    const docNow=document.getElementById('bulk-doc').value;
+    try{ await saveBulkMovements(); }catch(e){ failed.push((docNow||'?')+': '+(e.message||e)); break; }
+    if(bulkRows.length===0&&document.getElementById('bulk-doc').value==='') done.push(docNow);
+    else { failed.push(docNow+': لم يتسجل'); break; }
+  }
+  const box=document.getElementById('rec-import-box'); if(box) box.remove();
+  recImport=null;
+  toast(`تم تسجيل ${done.length} إذن`+(failed.length?` — وقف عند: ${failed[0]}`:''),failed.length?'error':'success');
+  if(done.length) { try{ if(typeof updateBulkType==='function') updateBulkType(); }catch(e){} }
+}
+
 </script>
 </body>
 </html>
