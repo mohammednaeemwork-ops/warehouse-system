@@ -627,6 +627,16 @@ tr:hover td{background:#ffffff05;}
           </table>
         </div>
         <button class="add-row-btn" onclick="addBulkRow()">➕ إضافة صنف</button>
+        <div id="bulk-fin-panel" style="display:none;margin-top:14px;padding:14px;background:var(--bg3);border-radius:12px;border:1px solid var(--border)">
+          <div style="font-weight:800;margin-bottom:10px">🧾 إجماليات إذن الإضافة (للمدير / محاسب المخزن بس)</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end">
+            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">خصم %</label><input type="number" step="any" min="0" id="fin-disc-pct" oninput="finInput('pct')" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></div>
+            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">أو خصم مبلغ</label><input type="number" step="any" min="0" id="fin-disc-amt" oninput="finInput('amt')" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></div>
+            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">ضريبة القيمة المضافة %</label><input type="number" step="any" min="0" id="fin-vat-pct" oninput="finInput('vat')" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></div>
+            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">خصم وتحصيل (ثابت)</label><div style="padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px">1%</div></div>
+          </div>
+          <div id="fin-totals" style="margin-top:12px;font-size:13px;line-height:2"></div>
+        </div>
       </div>
     </div>
 
@@ -1055,7 +1065,7 @@ tr:hover td{background:#ffffff05;}
       <div class="form-group"><label>المشروع (اختياري)</label><select id="cc-project"><option value="">غير مرتبط</option></select></div>
       <div class="form-group" id="cc-parent-wrap" style="display:none">
         <label>تابع لمركز تكلفة 1 *</label>
-        <select id="cc-parent"><option value="">اختر العمارة / المشروع الأب</option></select>
+        <select id="cc-parent" onchange="autoCCChildCode()"><option value="">اختر العمارة / المشروع الأب</option></select>
       </div>
       <input type="hidden" id="cc-level" value="1">
     </div>
@@ -1204,7 +1214,7 @@ tr:hover td{background:#ffffff05;}
         <div class="form-group"><label>الوحدة</label><input type="text" id="im-unit" value="وحدة"></div>
       </div>
       <div class="form-group"><label>اسم الصنف *</label><input type="text" id="im-name" placeholder="اسم الصنف"></div>
-      <div class="form-group"><label>المجموعة</label><select id="im-group"><option value="">اختر المجموعة</option></select></div>
+      <div class="form-group"><label>المجموعة</label><select id="im-group" onchange="autoItemCode()"><option value="">اختر المجموعة</option></select></div>
       <div class="form-group"><label>اسم التكلفة</label><select id="im-cost"><option value="">اختر اسم التكلفة</option></select></div>
       <div class="form-group"><label>الحد الأدنى للمخزون</label><input type="number" id="im-min" value="0" min="0"></div>
     </div>
@@ -7961,6 +7971,164 @@ function addXlBtn(name){
   const _sp=showPage;
   showPage=function(name){ const r=_sp.apply(this,arguments); try{ addXlBtn(name); }catch(e){} return r; };
 })();
+
+// ===== v28: receipt totals (discount / VAT / 1% withholding) =====
+const WHT_FIXED=1;
+function rd4(x){return Math.round((+x||0)*10000)/10000;}
+function rd2(x){return Math.round((+x||0)*100)/100;}
+function finVal(id){const e=document.getElementById(id);return e?(parseFloat(e.value)||0):0;}
+function finCalc(){
+  const rows=(typeof bulkRows!=='undefined'?bulkRows:[]).filter(r=>r.item_id&&r.qty>0);
+  const sub=rows.reduce((t,r)=>t+(parseFloat(r.qty)||0)*(parseFloat(r.price)||0),0);
+  let pct=finVal('fin-disc-pct'); const amtIn=finVal('fin-disc-amt');
+  if(!pct&&amtIn&&sub>0) pct=amtIn/sub*100;
+  if(pct>100) pct=100;
+  const disc=sub*pct/100, net=sub-disc, vp=finVal('fin-vat-pct'), vat=net*vp/100, wht=net*WHT_FIXED/100;
+  return {sub,pct,disc,net,vp,vat,wht,payable:net+vat-wht,d:pct/100};
+}
+function finInput(src){
+  const sub=finCalc();
+  if(src==='pct'){const a=document.getElementById('fin-disc-amt'); if(a) a.value='';}
+  if(src==='amt'){const p=document.getElementById('fin-disc-pct'); if(p) p.value='';}
+  if(src==='vat'){try{localStorage.setItem('fin_vat_pct',String(finVal('fin-vat-pct')));}catch(e){}}
+  renderFin();
+}
+function finShow(){
+  const type=document.getElementById('bulk-type')?.value;
+  return type==='وارد' && canPrice();
+}
+function renderFin(){
+  const p=document.getElementById('bulk-fin-panel'); if(!p) return;
+  if(!finShow()){p.style.display='none';return;}
+  p.style.display='block';
+  const f=finCalc(), fm=n=>(+n||0).toLocaleString('ar-EG',{maximumFractionDigits:2});
+  document.getElementById('fin-totals').innerHTML=
+   'الإجمالي قبل الخصم: <b>'+fm(f.sub)+'</b><br>الخصم ('+fm(f.pct)+'%): <b>-'+fm(f.disc)+'</b><br>الصافي بعد الخصم: <b>'+fm(f.net)+'</b><br>'+
+   'ضريبة القيمة المضافة ('+fm(f.vp)+'%): <b>+'+fm(f.vat)+'</b><br>خصم وتحصيل (1% من الصافي قبل الضريبة): <b>-'+fm(f.wht)+'</b><br>'+
+   '<span style="color:var(--accent);font-size:15px">المستحق للمورد: <b>'+fm(f.payable)+'</b></span>'+
+   '<div style="font-size:11px;color:var(--text3)">تكلفة الصنف في المخزن = السعر بعد الخصم (من غير الضريبة)</div>';
+}
+const _updBulkSum28=updateBulkSummary;
+updateBulkSummary=function(){_updBulkSum28.apply(this,arguments);renderFin();};
+const _updBulkType28=updateBulkType;
+updateBulkType=function(){_updBulkType28.apply(this,arguments);
+  if(!document.getElementById('fin-vat-pct').value){document.getElementById('fin-vat-pct').value=14;}
+  renderFin();
+  const d=document.getElementById('bulk-doc');
+  if(d&&!d.value&&!editDocMode) autoGenDocNum();
+};
+let _bulkCleared28=false;
+const _clearBulk28=clearBulkRows;
+clearBulkRows=function(){_bulkCleared28=true;_clearBulk28.apply(this,arguments);
+  ['fin-disc-pct','fin-disc-amt'].forEach(i=>{const e=document.getElementById(i);if(e)e.value='';});const v=document.getElementById('fin-vat-pct');if(v)v.value=14;renderFin();};
+const _saveBulk28=saveBulkMovements;
+saveBulkMovements=async function(){
+  const type=document.getElementById('bulk-type').value;
+  const useFin=type==='وارد'&&canPrice()&&!whNoPrice();
+  let fin=null,scaled=[];
+  const docNum=editDocMode?editDocNumber:(document.getElementById('bulk-doc').value||'').trim();
+  const proj=parseInt(document.getElementById('bulk-project').value)||null;
+  const vend=parseInt(document.getElementById('bulk-supplier')?.value)||null;
+  if(useFin){
+    fin=finCalc();
+    if(fin.d>0){
+      bulkRows.filter(r=>r.item_id&&r.qty>0&&parseFloat(r.price)>0).forEach(r=>{r._gross=r.price;r.price=rd4(parseFloat(r.price)*(1-fin.d));scaled.push(r);});
+    }
+  }
+  _bulkCleared28=false;
+  try{ await _saveBulk28(); }
+  finally{ if(!_bulkCleared28) scaled.forEach(r=>{r.price=r._gross;}); }
+  if(_bulkCleared28&&fin&&fin.sub>0&&docNum){
+    const {error}=await sb.from('receipt_docs').upsert({doc_number:docNum,doc_type:'وارد',project_id:proj,vendor_id:vend,
+      subtotal:rd2(fin.sub),discount_pct:rd4(fin.pct),discount_amt:rd2(fin.disc),net_amt:rd2(fin.net),vat_pct:fin.vp,vat_amt:rd2(fin.vat),
+      wht_pct:WHT_FIXED,wht_amt:rd2(fin.wht),payable:rd2(fin.payable),updated_at:new Date().toISOString()},{onConflict:'doc_number,doc_type'});
+    if(error) toast('الإذن اتحفظ بس إجماليات الضريبة ماتحفظتش: '+error.message+' (شغّل step4-receipts.sql)','warning');
+    else toast('✅ اتحفظت إجماليات الإذن (المستحق '+rd2(fin.payable).toLocaleString('ar-EG')+')','success');
+  }
+};
+const _loadDocEdit28=loadDocForEdit;
+loadDocForEdit=async function(){
+  await _loadDocEdit28.apply(this,arguments);
+  if(!editDocMode||!canPrice()) return;
+  const {data}=await sb.from('receipt_docs').select('*').eq('doc_number',editDocNumber).eq('doc_type','وارد').maybeSingle();
+  if(!data) return;
+  const d=(+data.discount_pct||0)/100;
+  if(d>0&&d<1) bulkRows.forEach(r=>{if(parseFloat(r.price)>0) r.price=rd4(parseFloat(r.price)/(1-d));});
+  document.getElementById('fin-disc-pct').value=data.discount_pct||'';
+  document.getElementById('fin-disc-amt').value='';
+  document.getElementById('fin-vat-pct').value=data.vat_pct||'';
+  renderBulkRows();updateBulkSummary();
+};
+// ===== v28: automatic document numbers (INV-2026-0001) =====
+autoGenDocNum=async function(){
+  const type=document.getElementById('bulk-type')?.value||'وارد';
+  const prefix={'وارد':'INV','صادر':'OUT','مرتجع':'RET','تحويل':'TRF'}[type]||'DOC';
+  const yr=new Date().getFullYear(), el=document.getElementById('bulk-doc'); if(!el) return;
+  let max=0;
+  try{
+    const {data}=await sb.from(MOV_READ).select('doc_number').like('doc_number',prefix+'-'+yr+'-%').limit(5000);
+    const rx=new RegExp('^'+prefix+'-'+yr+'-(\\d+)$');
+    (data||[]).forEach(m=>{const k=rx.exec(m.doc_number||'');if(k) max=Math.max(max,parseInt(k[1],10));});
+  }catch(e){}
+  if(!editDocMode) el.value=prefix+'-'+yr+'-'+String(max+1).padStart(4,'0');
+};
+// ===== v28: automatic coding =====
+function nextSeq(codes,rx){let m=0;codes.forEach(c=>{const k=rx.exec(String(c||'').trim());if(k) m=Math.max(m,parseInt(k[1],10));});return m+1;}
+const zpad=(n,w)=>String(n).padStart(w,'0');
+let _autoItem28='';
+function autoItemCode(){
+  if(editItemId) return;
+  const el=document.getElementById('im-code'); if(!el) return;
+  if(el.value&&el.value!==_autoItem28) return;
+  const g=allGroups.find(x=>String(x.id)===String(document.getElementById('im-group').value));
+  if(!g||!g.code){ if(g) toast('المجموعة دي ملهاش كود، اكتب كود الصنف يدوي','info'); return; }
+  const gc=String(g.code).trim();
+  const rx=new RegExp('^'+gc.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'-(\\d+)$');
+  el.value=_autoItem28=gc+'-'+zpad(nextSeq(allItems.map(i=>i.code),rx),4);
+}
+const _openItem28=openItemModal;
+openItemModal=function(id){_openItem28.apply(this,arguments);_autoItem28='';};
+const _openProj28=openProjectModal;
+openProjectModal=function(id){_openProj28.apply(this,arguments);
+  if(!id){const c=document.getElementById('pm-code'); if(!c.value) c.value='P'+zpad(nextSeq(allProjects.map(p=>p.code),/^P(\d+)$/),2);}};
+const _openVend28=openVendorModal;
+openVendorModal=function(type,id){_openVend28.apply(this,arguments);
+  if(!id){const t=document.getElementById('vm-type').value, pf=t==='مورد'?'V':'C', c=document.getElementById('vm-code');
+    if(!c.value) c.value=pf+zpad(nextSeq(allVendors.map(v=>v.code),new RegExp('^'+pf+'(\\d+)$')),3);}};
+const _openGrp28=openGroupModal;
+openGroupModal=async function(id){await _openGrp28.apply(this,arguments);
+  if(!id){const c=document.getElementById('gm-code'); if(c&&!c.value) c.value='G'+zpad(nextSeq(allGroups.map(g=>g.code),/^G(\d+)$/),2);}};
+const _openCC28=openCCModal;
+openCCModal=function(level,id){_openCC28.apply(this,arguments);
+  const lv=id?(allCostCenters.find(x=>x.id===id)?.level||1):level;
+  if(!id&&lv===1){const c=document.getElementById('cc-code'); if(!c.value) c.value='B'+nextSeq(allCostCenters.filter(x=>(x.level||1)===1).map(x=>x.code),/^B(\d+)$/);}};
+function autoCCChildCode(){
+  if(editCCId) return;
+  const pid=document.getElementById('cc-parent').value, par=allCostCenters.find(x=>String(x.id)===String(pid)); if(!par||!par.code) return;
+  const pc=String(par.code), rx=new RegExp('^'+pc.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'-(\\d+)$');
+  document.getElementById('cc-code').value=pc+'-'+zpad(nextSeq(allCostCenters.filter(x=>String(x.parent_id)===String(pid)).map(x=>x.code),rx),3);
+}
+// import: blank code => automatic
+const _valItems28=validateItemsImport;
+validateItemsImport=function(raw,ctx){
+  const out=_valItems28(raw,ctx), cnt={};
+  out.forEach(r=>{ if(r.code||!r.group_id) return;
+    const g=ctx.groups.find(x=>x.id===r.group_id); if(!g||!g.code) return;
+    const gc=String(g.code).trim();
+    if(cnt[gc]===undefined){const rx=new RegExp('^'+gc.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'-(\\d+)$');cnt[gc]=nextSeq(ctx.items.map(i=>i.code),rx);}
+    r.code=gc+'-'+zpad(cnt[gc]++,4); r.errors=r.errors.filter(e=>e!=='كود الصنف ناقص'); r.ok=r.errors.length===0; r.auto=true;});
+  return out;
+};
+const _valVend28=validateVendorsImport;
+validateVendorsImport=function(raw,ctx){
+  const out=_valVend28(raw,ctx), cnt={};
+  out.forEach(r=>{ if(r.code||!r.type) return;
+    const pf=r.type==='مورد'?'V':'C';
+    if(cnt[pf]===undefined) cnt[pf]=nextSeq(ctx.vendors.map(v=>v.code),new RegExp('^'+pf+'(\\d+)$'));
+    r.code=pf+zpad(cnt[pf]++,3); r.errors=r.errors.filter(e=>e!=='الكود ناقص'); r.ok=r.errors.length===0; r.auto=true;});
+  return out;
+};
+
 </script>
 </body>
 </html>
