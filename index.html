@@ -658,7 +658,7 @@ tr:hover td{background:#ffffff05;}
     <!-- PROJECTS -->
     <div class="page" id="page-projects">
       <div class="page-header"><div><h2>المشاريع والمخازن</h2><p>تكويد المشاريع ومخازنها</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="downloadSetupTemplate('projects')">📥 Template Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('projects')">📤 رفع Excel</button><button class="btn btn-accent" onclick="openProjectModal()">➕ مشروع جديد</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="downloadSetupTemplate('projects')">📥 Template Excel</button><button class="btn btn-ghost" onclick="codingBackup('المشاريع')">📤 تصدير Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('projects')">📤 رفع Excel</button><button class="btn btn-accent" onclick="openProjectModal()">➕ مشروع جديد</button></div>
       </div>
       <div class="card">
         <div id="projects-table"><div class="loading"><div class="spinner"></div></div></div>
@@ -681,10 +681,15 @@ tr:hover td{background:#ffffff05;}
         <div style="margin-top:12px"><button class="btn btn-success" id="coding-save" style="display:none" onclick="codingSave()">💾 حفظ</button></div>
       </div>
     </div>
+    <div class="page" id="page-coding-report">
+      <div class="page-header"><div><h2>تقرير التكويد والتكلفة حسب الحساب</h2><p>كل مجموعة وحسابها في الشجرة وعدد أصنافها وتكلفة صرفها (الأصناف بتورث حساب مجموعتها)</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-accent" onclick="codingReportLoad()">🔄 تحديث</button><button class="btn btn-ghost" onclick="codingReportExport()">📤 Excel</button></div></div>
+      <div class="card" style="padding:14px"><div id="coding-report-out"></div></div>
+    </div>
     <div class="page" id="page-cost-centers">
       <div class="page-header"><div><h2>مراكز التكلفة</h2><p>تكويد مراكز التكلفة (مستويين)</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-ghost" onclick="downloadSetupTemplate('cc')">📥 Template Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('cc')">📤 رفع Excel</button>
+          <button class="btn btn-ghost" onclick="downloadSetupTemplate('cc')">📥 Template Excel</button><button class="btn btn-ghost" onclick="codingBackup('مراكز التكلفة')">📤 تصدير Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('cc')">📤 رفع Excel</button>
           <button class="btn btn-accent" onclick="openCCModal(1)">➕ مركز تكلفة 1 (عمارة/مشروع)</button>
           <button class="btn btn-success" onclick="openCCModal(2)">➕ مركز تكلفة 2 (شقة/وحدة)</button>
         </div>
@@ -710,7 +715,7 @@ tr:hover td{background:#ffffff05;}
         <div style="display:flex;gap:8px;">
           <button class="btn btn-accent" onclick="openVendorModal('مورد')">➕ مورد جديد</button>
           <button class="btn btn-success" onclick="openVendorModal('مقاول')">➕ مقاول جديد</button>
-          <button class="btn btn-ghost" onclick="downloadVendorsTemplate()">⬇️ تحميل نموذج Excel</button>
+          <button class="btn btn-ghost" onclick="downloadVendorsTemplate()">⬇️ تحميل نموذج Excel</button><button class="btn btn-ghost" onclick="codingBackup('الأطراف')">📤 تصدير Excel</button>
           <input type="file" id="vendors-import-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleVendorsImport(event)">
           <button class="btn btn-ghost" onclick="document.getElementById('vendors-import-file').click()">📥 استيراد من Excel</button>
         </div>
@@ -735,7 +740,7 @@ tr:hover td{background:#ffffff05;}
     <div class="page" id="page-items">
       <div class="page-header"><div><h2>الأصناف</h2><p>إدارة أصناف المخزون</p></div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-ghost" onclick="showPage('import-items')">📥 استيراد Excel</button>
+          <button class="btn btn-ghost" onclick="showPage('import-items')">📥 استيراد Excel</button><button class="btn btn-ghost" onclick="codingBackup('الأصناف')">📤 تصدير Excel</button><button class="btn btn-ghost" onclick="showPage('coding-import')">📥 رفع كل التكويدات (ملف واحد)</button>
           <button class="btn btn-accent" onclick="openItemModal()">➕ إضافة صنف</button>
         </div>
       </div>
@@ -773,7 +778,7 @@ tr:hover td{background:#ffffff05;}
     <!-- GROUPS -->
     <div class="page" id="page-groups">
       <div class="page-header"><div><h2>المجموعات</h2></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="downloadSetupTemplate('groups')">📥 Template Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('groups')">📤 رفع Excel</button><button class="btn btn-accent" onclick="openGroupModal()" id="btn-add-grp">➕ إضافة مجموعة</button></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="downloadSetupTemplate('groups')">📥 Template Excel</button><button class="btn btn-ghost" onclick="codingBackup('المجموعات')">📤 تصدير Excel</button><button class="btn btn-ghost" onclick="pickSetupImport('groups')">📤 رفع Excel</button><button class="btn btn-accent" onclick="openGroupModal()" id="btn-add-grp">➕ إضافة مجموعة</button></div>
       </div>
       <div class="card">
         <div id="groups-table"><div class="loading"><div class="spinner"></div></div></div>
@@ -1418,7 +1423,7 @@ async function showApp(){
 }
 // ================= PERMISSIONS (v14) =================
 // الأدوار والصلاحيات: بتتقرا من جدول role_perms في Supabase وبتتعدل من شاشة "الصلاحيات". المدير له كل حاجة دايمًا.
-const ROLES=['مدير','أمين مخزن','محاسب تكاليف','محاسب عهد','مدير مالي'];
+const ROLES=['مدير','أمين مخزن','محاسب مخزن','محاسب تكاليف','محاسب عهد','مدير مالي'];
 const PERM_MODULES=[
   ['coding','التكويد (الأصناف، المجموعات، المشاريع، الأطراف، مراكز التكلفة، الشجرة)'],
   ['warehouse','المخزن (الحركات، الأرصدة، طلبات التوريد)'],
@@ -1436,6 +1441,8 @@ const PERM_DEFAULTS={};
 (function(){
   const set=(r,m,a)=>{const o={};PERM_ACTIONS.forEach(x=>o['can_'+x[0]]=a.includes(x[0]));PERM_DEFAULTS[r+'|'+m]=o;};
   set('أمين مخزن','warehouse',['view','add','edit','import','export']);
+  set('محاسب مخزن','warehouse',['view','edit','export']);
+  set('محاسب مخزن','warehouse_prices',['view','edit']);
   set('محاسب تكاليف','extracts',['view','add','edit','import','export']);
   set('محاسب تكاليف','ledger_extracts',['view','add','edit','import','export']);
   set('محاسب عهد','ledger_general',['view','add','edit','import','export']);
@@ -1465,7 +1472,7 @@ function needPerm(mod,act,msg){
 function canLedgerType(t,act){ return can(t==='مستخلص'?'ledger_extracts':'ledger_general',act||'view'); }
 function lgAllowedTypes(act){ return LEDGER_TYPES.filter(t=>canLedgerType(t,act||'view')); }
 const PAGE_MODULE={
-  'coa':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding',
+  'coa':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
   'purchase-orders':'warehouse','bulk-movement':'warehouse','movements':'warehouse','inventory':'warehouse',
   'extracts':'extracts','boqs':'extracts','vouchers':'extracts','rep-ex':'extracts','cost-reports':'extracts','extract-sheet':'extracts','extract-voucher':'extracts',
   'dashboard':'dashboard','reports':'reports','analytics':'reports','coa-statement':'reports','users':'users','perms':'users'
@@ -1475,7 +1482,7 @@ function canSeePage(p){
   if(p==='hub') return true;
   if(CP.role==='مدير') return true;
   if(p==='perms'||p==='users') return false;
-  if(p==='bulk-movement') return can('warehouse','add');
+  if(p==='bulk-movement') return can('warehouse','add')||can('warehouse_prices','edit');
   if(p==='price-quotes') return can('warehouse','view')&&can('warehouse_prices','view');
   if(p==='rep-wh') return can('warehouse','view');
   if(p==='ledger') return can('ledger_general','view')||can('ledger_extracts','view');
@@ -1602,6 +1609,7 @@ const NAV_STRUCTURE=[
     {page:'items', icon:'🗂️', label:'الأصناف'},
     {page:'groups', icon:'📁', label:'المجموعات'},
     {page:'coding-import', icon:'📥', label:'رفع التكويدات (ملف واحد)'},
+    {page:'coding-report', icon:'📊', label:'تقرير التكويد والتكلفة'},
   ]},
   {type:'module', key:'reports', icon:'📑', label:'التقارير', children:[
     {page:'reports', icon:'📑', label:'التقارير المجمّعة'},
@@ -1676,7 +1684,7 @@ async function loadAll(){
 }
 
 // SELECTS
-function populateSelects(){
+function populateSelectsCore(){
   const grpOpts=allGroups.map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
   ['im-group','items-grp-f'].forEach(id=>{
     const el=document.getElementById(id);
@@ -2145,7 +2153,7 @@ function renderBulkRows(){
       <td style="text-align:center;color:var(--text3);font-size:12px">${i+1}</td>
       <td>
         <div class="search-wrap">
-          <input type="text" value="${row.item_name||''}" placeholder="ابحث بالاسم أو الكود..." 
+          <input type="text" ${pricingOnly()?'readonly':''} value="${row.item_name||''}" placeholder="ابحث بالاسم أو الكود..." 
             oninput="searchBulkItem(this,${i})" onblur="setTimeout(()=>closeBulkDropdown(${i}),250)"
             id="bulk-item-input-${i}">
           <div class="s-dropdown" id="bulk-dd-${i}"></div>
@@ -2154,7 +2162,7 @@ function renderBulkRows(){
         ${(isOut||isRet)?`<div id="bulk-balance-${i}" style="font-size:11px;color:var(--text3);margin-top:2px">${row.item_id?balanceLabel(row.item_id):''}</div>`:''}
       </td>
       <td><span id="bulk-item-code-${i}" style="font-family:monospace;font-size:12px;color:#f59e0b;font-weight:700">${row.item_code||''}</span></td>
-      <td><input type="number" value="${row.qty||''}" min="0.01" step="0.01" placeholder="0" oninput="bulkRows[${i}].qty=this.value;updateRowValue(${i})" id="bulk-qty-${i}"></td>`;
+      <td><input type="number" ${pricingOnly()?'readonly':''} value="${row.qty||''}" min="0.01" step="0.01" placeholder="0" oninput="bulkRows[${i}].qty=this.value;updateRowValue(${i})" id="bulk-qty-${i}"></td>`;
     if(isIn){
       const itemUnit=allItems.find(x=>x.id===parseInt(row.item_id))?.unit||'وحدة';
       const lineValue=((parseFloat(row.qty)||0)*(parseFloat(row.price)||0)).toLocaleString('ar-EG',{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -2679,7 +2687,7 @@ async function saveBulkMovements(){
     const supOtherWrap2=document.getElementById('bulk-supplier-other-wrap');if(supOtherWrap2)supOtherWrap2.style.display='none';
     updateBulkSummary();
     await Promise.all([loadMovements(),loadInventory(),loadDashboard(),loadAlerts()]);
-    if(CP?.role==='مدير') loadPendingPricingList();
+    if(canPrice()) loadPendingPricingList();
     return;
   }
 
@@ -2895,7 +2903,7 @@ async function saveBulkMovements(){
   const supOtherWrap=document.getElementById('bulk-supplier-other-wrap');if(supOtherWrap)supOtherWrap.style.display='none';
   localStorage.removeItem('bulk_draft');updateBulkSummary();
   await Promise.all([loadMovements(),loadInventory(),loadDashboard(),loadAlerts()]);
-  if(CP?.role==='مدير') loadPendingPricingList();
+  if(canPrice()) loadPendingPricingList();
 }
 
 
@@ -5113,8 +5121,9 @@ async function codingTemplate(){
   add('مرجع الحسابات',[['حسابات الشجرة (انسخ الخلية كلها في عمود حساب الشجرة)']].concat(expenseAccounts.filter(a=>a.level>=4).map(a=>[a.account_code+' - '+a.account_name])),[70]);
   XLSX.writeFile(wb,'coding_template.xlsx');
 }
-async function codingBackup(){
-  toast('جاري تجهيز النسخة الاحتياطية...','info');
+async function codingBackup(only){
+  if(typeof only!=='string') only=null;
+  toast(only?'جاري التصدير...':'جاري تجهيز النسخة الاحتياطية...','info');
   const get=async(t,sel)=>{ let r=await fetchAllRows(t,sel||'*');
     if(r.error){ let out=[],from=0; for(;;){ const {data,error}=await sb.from(t).select(sel||'*').range(from,from+999); if(error) throw new Error(t+': '+error.message); out=out.concat(data||[]); if(!data||data.length<1000) break; from+=1000; } return out; }
     return r.data; };
@@ -5122,7 +5131,7 @@ async function codingBackup(){
     const [projs,ccs,grps,items,vends,coa,prof,perms]=await Promise.all([get('projects'),get('cost_centers'),get('groups'),get('items'),get('vendors'),get('chart_of_accounts'),get('profiles'),get('role_perms').catch(()=>[])]);
     const accName={}; coa.forEach(a=>accName[a.account_code]=a.account_name);
     const pById=new Map(projs.map(p=>[p.id,p])), ccById=new Map(ccs.map(c=>[c.id,c])), gById=new Map(grps.map(g=>[g.id,g]));
-    const {wb,add}=codingBookFrom();
+    const {wb,add:add0}=codingBookFrom(); const add=(n,r,w)=>{ if(!only||only===n) add0(n,r,w); };
     add('المشاريع',[['الكود','اسم المشروع','اسم المخزن']].concat(projs.map(p=>[p.code||'',p.name,p.warehouse_name||''])),[12,34,34]);
     add('مراكز التكلفة',[['المشروع','المستوى','الكود','الاسم','يتبع (للمستوى 2)']].concat(ccs.slice().sort((a,b)=>(a.level||1)-(b.level||1)||a.id-b.id).map(c=>{ const par=ccById.get(c.parent_id); return [(pById.get(c.project_id)||{}).name||'',c.level||1,c.code||'',c.name,par?(par.code||par.name):'']; })),[30,10,12,30,24]);
     add('المجموعات',[['الكود','اسم المجموعة','حساب الشجرة']].concat(grps.map(g=>[g.code||'',g.name,g.account_code?(g.account_code+' - '+(accName[g.account_code]||'')):''])),[12,34,60]);
@@ -5132,11 +5141,46 @@ async function codingBackup(){
     add('مرجع_المستخدمين',[['name','email','role','active']].concat(prof.map(u=>[u.name||'',u.email||'',u.role||'',u.active])),[24,30,14,8]);
     add('مرجع_الصلاحيات',[['role','module','can_view','can_add','can_edit','can_delete']].concat(perms.map(p=>[p.role,p.module,p.can_view,p.can_add,p.can_edit,p.can_delete])),[14,18,10,10,10,10]);
     const d=new Date().toISOString().slice(0,10);
-    XLSX.writeFile(wb,'backup-coding-'+d+'.xlsx');
+    XLSX.writeFile(wb,(only?('export-'+({'المشاريع':'projects','مراكز التكلفة':'cost-centers','المجموعات':'groups','الأصناف':'items','الأطراف':'parties'}[only]||'coding')):'backup-coding')+'-'+d+'.xlsx');
     toast('✅ النسخة نزلت. الصفوف: مشاريع '+projs.length+'، مراكز '+ccs.length+'، مجموعات '+grps.length+'، أصناف '+items.length+'، أطراف '+vends.length+'، شجرة '+coa.length,'success');
   }catch(err){ toast('تعذّر تجهيز النسخة: '+err.message,'error'); }
 }
 
+
+let codingRepLast=null;
+async function codingReportLoad(){
+  const out=document.getElementById('coding-report-out'); if(!out) return;
+  out.innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  await Promise.all([loadItems(),loadGroups()]); await ensureAccountsLoaded();
+  const rm=await pagedQuery(()=>sb.from(MOV_READ).select('id,type,move_kind,qty,unit_price,fifo_cost,account_code,item_id'));
+  if(rm.error){ out.innerHTML='<div class="empty"><p>خطأ: '+escHtml(rm.error.message)+'</p></div>'; return; }
+  const mv=(rm.data||rm).filter(m=>(m.type==='صادر'&&m.move_kind!=='تحويل')||(m.type==='مرتجع'&&m.move_kind!=='للمورد'));
+  const accName={}; expenseAccounts.forEach(a=>accName[a.account_code]=a.account_name);
+  const rows={}; const R=k=>rows[k]||(rows[k]={account:k,groups:[],items:0,cost:0,n:0});
+  allGroups.forEach(g=>{ const r=R(g.account_code||'(من غير حساب)'); r.groups.push(g.name); r.items+=allItems.filter(i=>i.group_id===g.id).length; });
+  mv.forEach(m=>{ const r=R(m.account_code||'(من غير حساب)'); const q=+m.qty||0; const c=(+m.fifo_cost>0)?+m.fifo_cost:q*(+m.unit_price||0); r.cost+=(m.type==='مرتجع'?-1:1)*c; r.n++; });
+  const list=Object.values(rows).sort((a,b)=>String(a.account).localeCompare(String(b.account)));
+  const noGrp=allItems.filter(i=>!i.group_id).length, noAcc=allGroups.filter(g=>!g.account_code).length;
+  codingRepLast=list.map(r=>({account:r.account,name:accName[r.account]||'',groups:r.groups.join('، '),items:r.items,n:r.n,cost:r.cost}));
+  let h=`<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"><div style="flex:1;min-width:150px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px"><div style="font-size:12px;color:var(--text3)">أصناف من غير مجموعة</div><div style="font-weight:700;font-size:16px;color:${noGrp?'#ef4444':'#10b981'}">${noGrp}</div></div><div style="flex:1;min-width:150px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px"><div style="font-size:12px;color:var(--text3)">مجموعات من غير حساب</div><div style="font-weight:700;font-size:16px;color:${noAcc?'#ef4444':'#10b981'}">${noAcc}</div></div></div>`;
+  h+='<div class="tbl-wrap"><table><thead><tr><th>الحساب</th><th>اسم الحساب</th><th>المجموعات</th><th>عدد الأصناف</th><th>حركات الصرف</th><th>تكلفة الصرف (صافي المرتجع)</th></tr></thead><tbody>'+codingRepLast.map(r=>`<tr><td style="font-family:monospace">${escHtml(r.account)}</td><td>${escHtml(r.name)}</td><td style="font-size:12px">${escHtml(r.groups)}</td><td>${r.items}</td><td>${r.n}</td><td style="font-weight:700">${fnum(r.cost)}</td></tr>`).join('')+'</tbody></table></div>';
+  if(!(can('warehouse_prices','view')||CP?.role==='مدير')) h+='<div style="font-size:11px;color:var(--text3);margin-top:6px">الأسعار مخفية عن صلاحيتك، فالتكلفة بتظهر صفر.</div>';
+  out.innerHTML=h;
+}
+function codingReportExport(){
+  if(!codingRepLast){toast('اضغط تحديث الأول','error');return;}
+  const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['الحساب','اسم الحساب','المجموعات','عدد الأصناف','حركات الصرف','تكلفة الصرف']].concat(codingRepLast.map(r=>[r.account,r.name,r.groups,r.items,r.n,r.cost]))),'التكلفة حسب الحساب');
+  XLSX.writeFile(wb,'coding-cost-by-account.xlsx');
+}
+function populateSelects(){
+  populateSelectsCore();
+  try{
+    const bp=document.getElementById('bc-project'); if(bp){const cur=bp.value; bp.innerHTML='<option value="">اختر...</option>'+allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join(''); bp.value=cur;}
+    if(document.getElementById('bulk-tbody')&&typeof bulkRows!=='undefined'&&bulkRows.length) renderBulkRows();
+    const lp=document.getElementById('lg-f-project'); if(lp&&lp.options.length>1){const cur=lp.value; lp.innerHTML='<option value="">كل المشاريع</option>'+allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join(''); lp.value=cur;}
+  }catch(e){ console.warn('populateSelects extra',e); }
+}
 let allCOA=[];
 async function loadCOA(){
   let data=[], from=0;
@@ -7195,12 +7239,13 @@ function showPage(name){
   document.querySelector('[data-page="'+name+'"]')?.classList.add('active');
   if(name==='purchase-orders') setTimeout(initPOBulk,50);
   if(name==='price-quotes') setTimeout(initPQBulk,50);
-  if(name==='bulk-movement'&&CP?.role==='مدير') loadPendingPricingList();
+  if(name==='bulk-movement'&&canPrice()) loadPendingPricingList();
   if(name==='perms') loadPermsScreen();
   if(name==='inventory') loadInventory();
   if(name==='analytics') loadAnalytics();
   if(name==='coa'||(name==='coa-statement'&&!allCOA.length)) loadCOA();
   if(name==='ledger') loadLedger();
+  if(name==='coding-report') codingReportLoad();
   if(name==='extracts'||name==='boqs'||name==='vouchers'||name==='cost-reports') loadExtractsData();
   if(name==='dashboard') loadDashboard();
   if(name==='reports') openRepPage('all');
@@ -7346,6 +7391,8 @@ async function loadDocForEdit(explicitDocNum){
   if(ppWrap) ppWrap.style.display='none';
   toast('✅ تم تحميل الإذن ('+bulkRows.length+' صنف) - أدخل السعر واحفظ','success');
 }
+function canPrice(){ return CP?.role==='مدير'||can('warehouse_prices','edit'); }
+function pricingOnly(){ return !!editDocMode && CP?.role!=='مدير' && !can('warehouse','add'); }
 async function loadPendingPricingList(){
   const wrap=document.getElementById('bulk-pending-pricing');
   const listEl=document.getElementById('bulk-pending-pricing-list');
@@ -7379,7 +7426,7 @@ function cancelDocEdit(){
   clearBulkRows();
   document.getElementById('bulk-doc').value='';
   toast('تم إلغاء وضع التعديل','info');
-  if(CP?.role==='مدير') loadPendingPricingList();
+  if(canPrice()) loadPendingPricingList();
 }
 
 // Copy bulk row
