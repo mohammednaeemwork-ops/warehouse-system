@@ -926,28 +926,29 @@ tr:hover td{background:#ffffff05;}
       </div>
     </div>
 
+    <!-- المقايسة الرئيسية للمشروع (شاشة مستقلة) -->
+    <div class="page" id="page-project-boq">
+      <div class="page-header"><div><h2>المقايسة (بنود المشروع)</h2><p>بنود كل مشروع (أقسام وبنود). منها بتتختار البنود في المستخلصات ودفتر التكاليف وصرف المخزن. كل مشروع فيه بند "تجهيزات الموقع" تلقائي.</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="pboqTemplate()">📥 Template Excel</button><button class="btn btn-ghost" onclick="pboqExportAll()">📤 تصدير كل المشاريع Excel</button></div>
+      </div>
+      <div id="pboq-editor-slot"></div>
+      <div class="card" style="margin-bottom:14px"><div class="card-header"><h3>📑 مقايسة كل مشروع</h3></div><div id="pboq-list"><div class="loading"><div class="spinner"></div></div></div></div>
+      <div id="pboq-card-slot"></div>
+    </div>
+
     <!-- EXTRACTS: المقايسات -->
     <div class="page" id="page-boqs">
-      <div class="page-header"><div><h2>المقايسات</h2><p>بنود أعمال المقاولين وأسعارها - ومنها بتتعمل المستخلصات</p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-accent" onclick="openBoqEditor(null,'رئيسية')">➕ مقايسة رئيسية (بنود المشروع)</button><button class="btn btn-ghost" onclick="openBoqEditor(null,'فرعية')">➕ مقايسة فرعية (فيلا)</button><button class="btn btn-ghost" id="boq-setup-btn" style="display:none" onclick="setupSiteItems()">🧰 تجهيز بند "تجهيزات الموقع" لكل المشاريع</button></div>
+      <div class="page-header"><div><h2>المقايسات الفرعية (المقاولين)</h2><p>بنود أعمال كل مقاول وأسعارها - ومنها بتتعمل المستخلصات. بنودها بتتختار من المقايسة الرئيسية للمشروع (قسم التكويدات ← المقايسة).</p></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="openBoqEditor(null,'فرعية')">➕ مقايسة فرعية (مقاول)</button></div>
       </div>
-      <div class="card" id="boq-card" style="margin-bottom:14px">
-        <div class="card-header"><h3>📊 كارت بند المقايسة (التقدير مقابل الفعلي)</h3></div>
-        <div style="padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:end">
-          <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">المشروع</label><select id="bc-project" onchange="bcFillItems()" style="width:220px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px"></select></div>
-          <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">البند</label><select id="bc-item" style="width:320px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px"></select></div>
-          <button class="btn btn-accent btn-sm" onclick="bcShow()">عرض</button>
-          <button class="btn btn-ghost btn-sm" onclick="bcExport()">📤 Excel</button>
-        </div>
-        <div id="bc-out" style="padding:0 14px 14px"></div>
-      </div>
+<div id="boq-card-slot"></div>
       <div class="card" id="boq-editor" style="display:none">
         <div class="card-header"><h3 id="boq-editor-title">مقايسة جديدة</h3></div>
         <div style="padding:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:end;border-bottom:1px solid var(--border)">
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">رقم المقايسة *</label><input type="text" id="boq-number" style="width:150px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div>
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">المشروع *</label><select id="boq-project" onchange="onBoqProjectChange()" style="width:220px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><option value="">اختر...</option></select></div>
           <div id="boq-contractor-wrap"><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">المقاول *</label><select id="boq-contractor" style="width:240px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><option value="">اختر...</option></select></div>
-          <div id="boq-cc-wrap"><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">الفيلا / مركز التكلفة *</label><select id="boq-cc" style="width:240px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><option value="">اختر المشروع الأول</option></select></div>
+          <div id="boq-cc-wrap"><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">مركز التكلفة *</label><select id="boq-cc" style="width:240px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><option value="">اختر المشروع الأول</option></select></div>
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">بداية العمل</label><input type="date" id="boq-start" style="padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div>
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">نهاية المشروع</label><input type="date" id="boq-end" style="padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div>
         </div>
@@ -1460,7 +1461,7 @@ function lgAllowedTypes(act){ return LEDGER_TYPES.filter(t=>canLedgerType(t,act|
 const PAGE_MODULE={
   'coa':'coding','structure':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
   'purchase-orders':'warehouse','bulk-movement':'warehouse','movements':'warehouse','inventory':'warehouse',
-  'extracts':'extracts','boqs':'extracts','vouchers':'extracts','rep-ex':'extracts','cost-reports':'extracts','extract-sheet':'extracts','extract-voucher':'extracts',
+  'extracts':'extracts','boqs':'extracts','project-boq':'extracts','vouchers':'extracts','rep-ex':'extracts','cost-reports':'extracts','extract-sheet':'extracts','extract-voucher':'extracts',
   'dashboard':'dashboard','reports':'reports','analytics':'reports','coa-statement':'reports','users':'users','perms':'users'
 };
 function canSeePage(p){
@@ -1567,6 +1568,7 @@ const NAV_STRUCTURE=[
     {page:'coa-statement', icon:'📊', label:'كشف حساب موحد'},
   ]},
   {type:'standalone', page:'dashboard', icon:'📊', label:'لوحة التحكم', badge:'alert-nav-badge'},
+  {type:'standalone', page:'project-boq', icon:'📑', label:'المقايسة'},
   {type:'module', key:'inventory', icon:'📦', label:'المخزون', children:[
     {page:'purchase-orders', icon:'🛒', label:'طلبات التوريد'},
     {page:'price-quotes', icon:'💹', label:'عروض الأسعار'},
@@ -1577,7 +1579,7 @@ const NAV_STRUCTURE=[
   ]},
   {type:'module', key:'extracts-module', icon:'📋', label:'المستخلصات', children:[
     {page:'extracts', icon:'📋', label:'المستخلصات'},
-    {page:'boqs', icon:'📑', label:'المقايسات'},
+    {page:'boqs', icon:'📑', label:'المقايسات الفرعية'},
     {page:'vouchers', icon:'💸', label:'أذون الصرف'},
     {page:'rep-ex', icon:'📑', label:'تقارير المستخلصات'},
     {page:'cost-reports', icon:'📊', label:'تكلفة المقايسة'},
@@ -4059,16 +4061,16 @@ function renderBoqList(){
   const subs=allBoqs.filter(b=>b.kind!=='رئيسية');
   const villaOf=b=>ccLabel(allCostCenters.find(c=>c.id===b.cost_center_id),allCostCenters);
   if(sel){ const cur=sel.value; sel.innerHTML='<option value="">اختر المقايسة...</option>'+subs.map(b=>`<option value="${b.id}">${escHtml(b.boq_number)} — ${escHtml(villaOf(b)||b.projects?.name||'')} — ${escHtml(b.vendors?.name||'')}</option>`).join(''); sel.value=cur; }
-  if(!allBoqs.length){ el.innerHTML='<div class="empty"><div class="ico">📑</div><p>مفيش مقايسات لسه. ابدأ بالمقايسة الرئيسية للمشروع (أسماء البنود)، وبعدها مقايسة لكل فيلا.</p></div>'; return; }
+  if(!allBoqs.some(b=>b.kind!=='رئيسية')){ el.innerHTML='<div class="empty"><div class="ico">📑</div><p>مفيش مقايسات فرعية لسه. ابدأ بالمقايسة الرئيسية للمشروع (أسماء البنود)، وبعدها مقايسة فرعية لكل مركز تكلفة.</p></div>'; return; }
   const itemById=new Map(allBoqItems.map(i=>[i.id,i]));
-  let h='<div class="tbl-wrap"><table><thead><tr><th>النوع</th><th>رقم المقايسة</th><th>المشروع</th><th>الفيلا</th><th>المقاول</th><th>البنود</th><th>مربوط بالرئيسية</th><th>الأقسام</th><th>الإجمالي (ج)</th><th>المستخلصات</th><th></th></tr></thead><tbody>';
-  allBoqs.slice().sort((x,y)=>((y.kind==='رئيسية')-(x.kind==='رئيسية'))||(y.id-x.id)).forEach(b=>{
+  let h='<div class="tbl-wrap"><table><thead><tr><th>النوع</th><th>رقم المقايسة</th><th>المشروع</th><th>مركز التكلفة</th><th>المقاول</th><th>البنود</th><th>مربوط بالرئيسية</th><th>الأقسام</th><th>الإجمالي (ج)</th><th>المستخلصات</th><th></th></tr></thead><tbody>';
+  allBoqs.filter(b=>b.kind!=='رئيسية').sort((x,y)=>y.id-x.id).forEach(b=>{
     const master=b.kind==='رئيسية';
     const its=allBoqItems.filter(i=>i.boq_id===b.id), ne=allExtracts.filter(e=>e.boq_id===b.id).length;
     const linked=master?'—':`${its.filter(i=>i.master_item_id).length}/${its.length}`;
     const kind=master?'<span class="badge" style="background:#6366f120;color:#a5b4fc">رئيسية</span>':'<span class="badge" style="background:#10b98120;color:#6ee7b7">فرعية</span>';
     const total=master?masterEstimate(b):boqTotal(b.id);
-    h+=`<tr><td>${kind}</td><td style="font-weight:700">${escHtml(b.boq_number)}</td><td>${escHtml(b.projects?.name||'-')}</td><td>${master?'كل الفلل':escHtml(villaOf(b)||'-')}</td><td>${master?'—':escHtml(b.vendors?.name||'-')}</td><td>${its.length}</td><td>${linked}</td><td style="font-size:12px">${[...new Set(its.map(i=>secNameOf(master?i:itemById.get(i.master_item_id))))].map(escHtml).join('، ')}</td><td style="font-weight:700">${fnum(total)}</td><td>${master?'—':ne}</td>
+    h+=`<tr><td>${kind}</td><td style="font-weight:700">${escHtml(b.boq_number)}</td><td>${escHtml(b.projects?.name||'-')}</td><td>${master?'كل المراكز':escHtml(villaOf(b)||'-')}</td><td>${master?'—':escHtml(b.vendors?.name||'-')}</td><td>${its.length}</td><td>${linked}</td><td style="font-size:12px">${[...new Set(its.map(i=>secNameOf(master?i:itemById.get(i.master_item_id))))].map(escHtml).join('، ')}</td><td style="font-weight:700">${fnum(total)}</td><td>${master?'—':ne}</td>
       <td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="openBoqEditor(${b.id})">✏️ تعديل</button>${master?'':` <button class="btn btn-success btn-sm" onclick="newExtract(${b.id})">🧾 مستخلص جديد</button>`} <button class="btn btn-ghost btn-sm" onclick="deleteBoq(${b.id})">🗑️</button></td></tr>`;
   });
   el.innerHTML=h+'</tbody></table></div>';
@@ -4089,7 +4091,7 @@ function renderExtractList(){
   });
   el.innerHTML=h+'</tbody></table></div>';
 }
-// ----- BOQ editor: رئيسية = أقسام وأسماء بنود المشروع الثابتة (كمياتها بتتجمع) / فرعية = لفيلا معينة بنختار لها من بنود الرئيسية -----
+// ----- BOQ editor: رئيسية = أقسام وأسماء بنود المشروع الثابتة (كمياتها بتتجمع) / فرعية = لمركز تكلفة معين بنختار لها من بنود الرئيسية -----
 const DEFAULT_SECTIONS=['المباني','الصحي','الكهرباء'];
 function secNameOf(it){return (it&&String(it.section||'').trim())||'عام';}
 function projCCs(pid){return allCostCenters.filter(c=>pid&&String(c.project_id)===String(pid)).sort((a,b)=>String(a.code||'').localeCompare(String(b.code||''))||String(a.name).localeCompare(String(b.name),'ar'));}
@@ -4105,7 +4107,7 @@ function buildMasterSections(items){
 }
 function fillBoqCC(keep){
   const pid=document.getElementById('boq-project').value, ccs=projCCs(pid), sel=document.getElementById('boq-cc');
-  sel.innerHTML='<option value="">'+(pid?(ccs.length?'اختر الفيلا...':'مفيش مراكز تكلفة للمشروع'):'اختر المشروع الأول')+'</option>'+ccs.map(c=>`<option value="${c.id}">${escHtml(ccLabel(c,allCostCenters))}</option>`).join('');
+  sel.innerHTML='<option value="">'+(pid?(ccs.length?'اختر مركز التكلفة...':'مفيش مراكز تكلفة للمشروع'):'اختر المشروع الأول')+'</option>'+ccs.map(c=>`<option value="${c.id}">${escHtml(ccLabel(c,allCostCenters))}</option>`).join('');
   if(keep) sel.value=keep;
 }
 function openBoqEditor(id,kind){
@@ -4125,7 +4127,7 @@ function openBoqEditor(id,kind){
   fillBoqCC(b?(b.cost_center_id||''):'');
   document.getElementById('boq-start').value=b?(b.start_date||''):'';
   document.getElementById('boq-end').value=b?(b.end_date||''):'';
-  document.getElementById('boq-editor-title').textContent=(b?'تعديل ':'')+(k==='رئيسية'?'المقايسة الرئيسية (بنود المشروع)':'مقايسة فرعية (فيلا)')+(b?' '+b.boq_number:'');
+  document.getElementById('boq-editor-title').textContent=(b?'تعديل ':'')+(k==='رئيسية'?'المقايسة الرئيسية (بنود المشروع)':'مقايسة فرعية (مقاول)')+(b?' '+b.boq_number:'');
   document.getElementById('boq-acc-list').innerHTML=boqAccounts.map(a=>`<option value="${a.account_code} - ${escHtml(a.account_name)}"></option>`).join('');
   document.getElementById('boq-picker').style.display='none';
   document.getElementById('boq-editor').style.display='block';
@@ -4279,7 +4281,7 @@ async function saveBoq(){
   if(!boq_number){toast('اكتب رقم المقايسة','error');return;}
   if(!project_id){toast('اختر المشروع','error');return;}
   if(!master&&!contractor_id){toast('اختر المقاول','error');return;}
-  if(!master&&projCCs(project_id).length&&!cc_id){toast('اختر الفيلا / مركز التكلفة','error');return;}
+  if(!master&&projCCs(project_id).length&&!cc_id){toast('اختر مركز التكلفة','error');return;}
   const existingMaster=masterBoqOf(project_id);
   if(master&&existingMaster&&existingMaster.id!==boqEdit.id){toast('المشروع ده عنده مقايسة رئيسية بالفعل ('+existingMaster.boq_number+')، افتحها وعدّلها','error');return;}
   const hasMaster=!master&&!!existingMaster;
@@ -4333,7 +4335,7 @@ async function deleteBoq(id){
   if(b&&b.kind==='رئيسية'){
     const ids=new Set(allBoqItems.filter(i=>i.boq_id===id).map(i=>i.id));
     const n=allBoqItems.filter(i=>i.master_item_id&&ids.has(i.master_item_id)).length;
-    if(n) msg+='\nهيتفك ربط '+n+' بند في مقايسات الفلل.';
+    if(n) msg+='\nهيتفك ربط '+n+' بند في المقايسات الفرعية.';
   }
   if(!confirm(msg)) return;
   const {error}=await sb.from('boqs').delete().eq('id',id);
@@ -4748,7 +4750,7 @@ function renderCostReport(){
   const card=(icon,bg,label,val,sub)=>`<div class="stat-card"><div class="stat-icon" style="background:${bg}">${icon}</div><div><h3 style="font-size:16px">${val}</h3><p>${label}</p>${sub?`<p style="font-size:11px">${sub}</p>`:''}</div></div>`;
   let h='';
   if(warnings.length) h+=`<div class="card" style="padding:12px;border-color:#f59e0b40;color:#fcd34d;font-size:12px">${warnings.map(escHtml).join('<br>')}</div>`;
-  if(R.unlinked) h+=`<div class="card" style="padding:12px;border-color:#f59e0b40;color:#fcd34d;font-size:12px">⚠️ ${R.unlinked} بند في مقايسات الفلل مش مربوط ببند من الرئيسية.</div>`;
+  if(R.unlinked) h+=`<div class="card" style="padding:12px;border-color:#f59e0b40;color:#fcd34d;font-size:12px">⚠️ ${R.unlinked} بند في المقايسات الفرعية مش مربوط ببند من الرئيسية.</div>`;
   if(R.unpriced) h+=`<div class="card" style="padding:12px;border-color:#f59e0b40;color:#fcd34d;font-size:12px">⚠️ ${R.unpriced} بند في المقايسة الرئيسية ملوش سعر تقديري، فمفيش تقدير ليه في التقرير.</div>`;
   h+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:16px">
     ${card('📑','#6366f120','المقدّر (المقايسة الرئيسية)',fnum(T.est))}
@@ -4763,7 +4765,7 @@ function renderCostReport(){
   h+=`<div class="card"><div class="card-header"><h3>🧱 ملخص الأقسام (المباني / الصحي / الكهرباء ...)</h3></div><div class="tbl-wrap"><table><thead><tr><th>القسم</th><th>عدد البنود</th><th>المقدّر</th><th>المتعاقد عليه</th><th>انحراف التعاقد</th><th>المنفذ (مستخلصات)</th><th>% تنفيذ من المقدّر</th></tr></thead><tbody>`
     +R.sections.map(x=>`<tr><td style="font-weight:700">${escHtml(x.name)}</td><td>${x.count}</td><td>${fnum(x.est)}</td><td>${fnum(x.contracted)}</td><td style="color:${vc(x.var_contract)}">${fnum(x.var_contract)}</td><td>${fnum(x.executed)}</td><td>${x.est?(x.executed/x.est*100).toFixed(1)+'%':'—'}</td></tr>`).join('')
     +'</tbody></table></div></div>';
-  h+=`<div class="card"><div class="card-header"><h3>📋 بنود المقايسة الرئيسية حسب القسم (مجمّعة من كل الفلل)</h3></div><div class="tbl-wrap"><table><thead><tr><th>م</th><th>البند</th><th>الوحدة</th><th>إجمالي الكمية</th><th>سعر تقديري</th><th>المقدّر</th><th>المتعاقد عليه</th><th>انحراف التعاقد</th><th>المنفذ (مستخلصات)</th><th>% تنفيذ من المقدّر</th><th>الفلل</th><th>المقاولين</th></tr></thead><tbody>`
+  h+=`<div class="card"><div class="card-header"><h3>📋 بنود المقايسة الرئيسية حسب القسم (مجمّعة من كل المقايسات الفرعية)</h3></div><div class="tbl-wrap"><table><thead><tr><th>م</th><th>البند</th><th>الوحدة</th><th>إجمالي الكمية</th><th>سعر تقديري</th><th>المقدّر</th><th>المتعاقد عليه</th><th>انحراف التعاقد</th><th>المنفذ (مستخلصات)</th><th>% تنفيذ من المقدّر</th><th>الفلل</th><th>المقاولين</th></tr></thead><tbody>`
     +R.sections.map(sec=>{
       const its=R.items.filter(i=>i.section===sec.name);
       return `<tr style="background:var(--bg3)"><td colspan="12" style="font-weight:800;text-align:right">📂 ${escHtml(sec.name)}</td></tr>`
@@ -4791,7 +4793,7 @@ function exportCostReport(){
   const rows=R.rows.map(r=>[r.name,+r.est||0,+r.contracted||0,+r.var_contract||0,+r.extracts||0,+r.warehouse||0,+r.expenses||0,+r.custody||0,+r.actual||0,+r.var_actual||0,pc(r.var_pct)]);
   const total=['الإجمالي',+t.est||0,+t.contracted||0,+t.var_contract||0,+t.extracts||0,+t.warehouse||0,+t.expenses||0,+t.custody||0,+t.actual||0,+t.var_actual||0,pc(t.var_pct)];
   if(!can('ledger_general','view')){const dropLg=a=>a.filter((_,ix)=>ix!==6&&ix!==7);head.splice(6,2);rows.forEach((r,ix)=>{rows[ix]=dropLg(r);});total.splice(6,2);}
-  const ih=['القسم','م','البند','الوحدة','إجمالي الكمية','سعر تقديري','المقدّر','المتعاقد عليه','انحراف التعاقد','المنفذ (مستخلصات)','الفلل','المقاولين'];
+  const ih=['القسم','م','البند','الوحدة','إجمالي الكمية','سعر تقديري','المقدّر','المتعاقد عليه','انحراف التعاقد','المنفذ (مستخلصات)','مراكز التكلفة','المقاولين'];
   const irows=R.items.map(i=>[i.section,i.seq,i.description,i.unit||'',+i.total_qty||0,+i.unit_price||0,+i.est||0,+i.contracted||0,+i.var_contract||0,+i.executed||0,i.villas.join('، '),i.contractors.join('، ')]);
   const sh=['القسم','عدد البنود','المقدّر','المتعاقد عليه','انحراف التعاقد','المنفذ (مستخلصات)'];
   const srows=R.sections.map(x=>[x.name,+x.count||0,+x.est||0,+x.contracted||0,+x.var_contract||0,+x.executed||0]);
@@ -8377,6 +8379,100 @@ function enhanceParty(sel){
 function enhanceAllParty(){ document.querySelectorAll(PARTY_SEL).forEach(enhanceParty); document.querySelectorAll('select[data-srch]').forEach(s=>s._srchSync&&s._srchSync()); }
 new MutationObserver(()=>{ clearTimeout(window._enhT); window._enhT=setTimeout(enhanceAllParty,80); }).observe(document.body,{childList:true,subtree:true});
 setInterval(enhanceAllParty,1500);
+
+
+// ===== v37: standalone project BOQ screen =====
+(function(){ // move the item card into the new page
+  const slot=document.getElementById('pboq-card-slot'), c=document.getElementById('boq-card');
+  if(slot&&c) slot.appendChild(c);
+})();
+function placeBoqEditor(master){
+  const ed=document.getElementById('boq-editor'); if(!ed) return;
+  const target=master?document.getElementById('pboq-editor-slot'):document.getElementById('boq-card-slot');
+  if(target&&ed.parentNode!==target) target.appendChild(ed);
+}
+const _openBoq37=openBoqEditor;
+openBoqEditor=function(id,kind){
+  const b=id?allBoqs.find(x=>x.id===id):null, k=b?(b.kind||'فرعية'):(kind||'فرعية');
+  placeBoqEditor(k==='رئيسية');
+  return _openBoq37.apply(this,arguments);
+};
+let _siteBusy=false;
+async function ensureSiteItemsAuto(){
+  if(_siteBusy||CP?.role!=='مدير'||!allProjects.length) return 0;
+  _siteBusy=true; let n=0;
+  try{
+    for(const p of allProjects){
+      let mb=masterBoqOf(p.id);
+      if(!mb){
+        const {data,error}=await sb.from('boqs').insert({boq_number:'رئيسية-'+p.id,project_id:p.id,contractor_id:null,kind:'رئيسية',created_by:CU?.id||null}).select().single();
+        if(error) break; mb=data; allBoqs.push(mb); n++;
+      }
+      const its=allBoqItems.filter(i=>i.boq_id===mb.id);
+      if(!its.some(i=>String(i.description).trim()===SITE_ITEM)){
+        const seq=its.reduce((m,i)=>Math.max(m,+i.seq||0),0)+1;
+        const {data,error}=await sb.from('boq_items').insert({boq_id:mb.id,seq,description:SITE_ITEM,unit:'بند',unit_price:0,qty:1,account_code:null,section:SITE_ITEM}).select().single();
+        if(error) break; if(data) allBoqItems.push(data); n++;
+      }
+    }
+  } finally { _siteBusy=false; }
+  return n;
+}
+function renderProjectBoq(){
+  const el=document.getElementById('pboq-list'); if(!el) return;
+  if(!allProjects.length){el.innerHTML='<div class="empty"><div class="ico">📑</div><p>مفيش مشاريع لسه. ضيف مشروع من "المشاريع ومراكز التكلفة".</p></div>';return;}
+  let h='<div class="tbl-wrap"><table><thead><tr><th>المشروع</th><th>البنود</th><th>الأقسام</th><th>الإجمالي التقديري (ج)</th><th></th></tr></thead><tbody>';
+  allProjects.forEach(p=>{
+    const mb=masterBoqOf(p.id), its=mb?allBoqItems.filter(i=>i.boq_id===mb.id):[];
+    const secs=[...new Set(its.map(secNameOf))];
+    h+=`<tr><td style="font-weight:700">${escHtml(p.name)}</td><td>${its.length}</td><td style="font-size:12px">${secs.map(escHtml).join('، ')||'-'}</td><td>${mb?fnum(boqTotal(mb.id)):'-'}</td><td style="white-space:nowrap">`+
+      (mb?`<button class="btn btn-accent btn-sm" onclick="openBoqEditor(${mb.id})">✏️ فتح / تعديل</button> <button class="btn btn-ghost btn-sm" onclick="pboqUpload(${mb.id})">📤 رفع Excel</button> <button class="btn btn-ghost btn-sm" onclick="pboqExport(${p.id})">⬇️ Excel</button>`
+        :`<button class="btn btn-accent btn-sm" onclick="openBoqEditor(null,'رئيسية');document.getElementById('boq-project').value='${p.id}'">➕ إنشاء</button>`)+`</td></tr>`;
+  });
+  el.innerHTML=h+'</tbody></table></div>';
+}
+function pboqUpload(id){ openBoqEditor(id); document.getElementById('boq-import-file').click(); }
+function pboqTemplate(){
+  const ws=XLSX.utils.aoa_to_sheet([['القسم','البند','الوحدة','الكمية','السعر التقديري'],['تجهيزات الموقع','تجهيزات الموقع','بند',1,0],['المباني','مباني طوب أحمر 25 سم','م²',1200,170],['المباني','بياض داخلي','م²',2400,60]]);
+  ws['!cols']=[{wch:16},{wch:36},{wch:10},{wch:12},{wch:16}];
+  const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; XLSX.utils.book_append_sheet(wb,ws,'المقايسة');
+  XLSX.writeFile(wb,'نموذج_المقايسة.xlsx');
+}
+function pboqRows(pid){ const mb=masterBoqOf(pid); return mb?allBoqItems.filter(i=>i.boq_id===mb.id).sort((a,b)=>(+a.seq||0)-(+b.seq||0)).map(i=>[secNameOf(i),i.description,i.unit||'',+i.qty||0,+i.unit_price||0]):[]; }
+function pboqExport(pid){
+  const p=allProjects.find(x=>x.id===pid); if(!p) return;
+  const ws=XLSX.utils.aoa_to_sheet([['القسم','البند','الوحدة','الكمية','السعر التقديري']].concat(pboqRows(pid)));
+  ws['!cols']=[{wch:16},{wch:36},{wch:10},{wch:12},{wch:16}];
+  const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; XLSX.utils.book_append_sheet(wb,ws,'المقايسة');
+  XLSX.writeFile(wb,'مقايسة_'+String(p.name).replace(/[\\\/:*?"<>|]/g,'_')+'.xlsx');
+}
+function pboqExportAll(){
+  const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]};
+  const used=new Set();
+  allProjects.forEach(p=>{ let nm=String(p.name).replace(/[\\\/?*\[\]:]/g,'_').slice(0,28)||('مشروع'+p.id); while(used.has(nm)) nm=nm.slice(0,25)+'_'+p.id; used.add(nm);
+    const ws=XLSX.utils.aoa_to_sheet([['القسم','البند','الوحدة','الكمية','السعر التقديري']].concat(pboqRows(p.id))); ws['!cols']=[{wch:16},{wch:36},{wch:10},{wch:12},{wch:16}]; XLSX.utils.book_append_sheet(wb,ws,nm); });
+  if(!wb.SheetNames.length){toast('مفيش مشاريع','error');return;}
+  XLSX.writeFile(wb,'المقايسات_كل_المشاريع.xlsx');
+}
+const _renderBoqList37=renderBoqList;
+renderBoqList=function(){ _renderBoqList37.apply(this,arguments); try{renderProjectBoq();}catch(e){} };
+const _load37=loadExtractsData;
+loadExtractsData=async function(){
+  const ok=await _load37.apply(this,arguments);
+  if(ok&&!_siteBusy&&CP?.role==='مدير'){
+    const missing=allProjects.some(p=>{const mb=masterBoqOf(p.id);return !mb||!allBoqItems.some(i=>i.boq_id===mb.id&&String(i.description).trim()===SITE_ITEM);});
+    if(missing){ const n=await ensureSiteItemsAuto(); if(n){ try{renderBoqList();}catch(e){} } }
+  }
+  return ok;
+};
+const _showPage37=showPage;
+showPage=function(name){ const r=_showPage37.apply(this,arguments); if(name==='project-boq'){ placeBoqEditor(true); loadExtractsData(); } if(name==='boqs') placeBoqEditor(false); return r; };
+const _saveProj37=saveProject;
+saveProject=async function(){
+  const isNew=!editProjectId; const r=await _saveProj37.apply(this,arguments);
+  if(isNew&&CP?.role==='مدير'){ try{ await loadExtractsData(); }catch(e){} }
+  return r;
+};
 
 </script>
 </body>
