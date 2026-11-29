@@ -700,8 +700,7 @@ tr:hover td{background:#ffffff05;}
     <div class="page" id="page-vendors">
       <div class="page-header"><div><h2>الموردين والمقاولين</h2><p>قائمة واحدة. بتتكوّد بس لما تشتري من الطرف أو تتعاقد معاه</p></div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-accent" onclick="openVendorModal('مورد')">➕ مورد جديد</button>
-          <button class="btn btn-success" onclick="openVendorModal('مقاول')">➕ مقاول جديد</button>
+          <button class="btn btn-accent" onclick="openVendorModal('مورد')">➕ مورد / مقاول جديد</button>
           <button class="btn btn-ghost" onclick="downloadVendorsTemplate()">⬇️ تحميل نموذج Excel</button><button class="btn btn-ghost" onclick="codingBackup('الأطراف')">📤 تصدير Excel</button>
           <input type="file" id="vendors-import-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleVendorsImport(event)">
           <button class="btn btn-ghost" onclick="document.getElementById('vendors-import-file').click()">📥 استيراد من Excel</button>
@@ -1694,7 +1693,7 @@ function populateSelectsCore(){
   // Populate the single document-level supplier dropdown for وارد
   const bulkSup=document.getElementById('bulk-supplier');
   if(bulkSup){
-    const supOpts=allVendors.filter(v=>v.type==='مورد').map(v=>`<option value="${v.id}">${v.name}${v.code?' ('+v.code+')':''}</option>`).join('');
+    const supOpts=allVendors.map(v=>`<option value="${v.id}">${v.name}${v.code?' ('+v.code+')':''}</option>`).join('');
     bulkSup.innerHTML='<option value="">اختر المورد</option>'+supOpts;
   }
   updateBulkType();
@@ -2163,7 +2162,7 @@ function renderBulkRows(){
       </select></td>`;
     }
     if(isOut){
-      const conOpts=allVendors.filter(v=>v.type==='مقاول').map(v=>`<option value="${v.id}"${String(v.id)===String(row.vendor_id)?' selected':''}>${v.name}${v.code?' ('+v.code+')':''}</option>`).join('');
+      const conOpts=allVendors.map(v=>`<option value="${v.id}"${String(v.id)===String(row.vendor_id)?' selected':''}>${v.name}${v.code?' ('+v.code+')':''}</option>`).join('');
       h+=`
       <td><select onchange="setRowVendor(${i},this.value)" style="width:100%">
         <option value="">اختر المقاول</option>${conOpts}
@@ -2178,7 +2177,7 @@ function renderBulkRows(){
     }
     const retToSupplier=isRet&&(document.getElementById('bulk-return-kind')?.value==='للمورد');
     if(isRet&&!retToSupplier){
-      const conOptsR=allVendors.filter(v=>v.type==='مقاول').map(v=>`<option value="${v.id}"${String(v.id)===String(row.vendor_id)?' selected':''}>${v.name}${v.code?' ('+v.code+')':''}</option>`).join('');
+      const conOptsR=allVendors.map(v=>`<option value="${v.id}"${String(v.id)===String(row.vendor_id)?' selected':''}>${v.name}${v.code?' ('+v.code+')':''}</option>`).join('');
       h+=`
       <td><select onchange="setRowVendor(${i},this.value)" style="width:100%"><option value="">اختر المقاول</option>${conOptsR}</select></td>
       <td><select onchange="bulkRows[${i}].cost_center_id=this.value;filterCC2(${i},this.value)" id="bulk-cc1-${i}">
@@ -4117,7 +4116,7 @@ function openBoqEditor(id,kind){
   if(k==='رئيسية') boqEdit.sections=b?buildMasterSections(its):DEFAULT_SECTIONS.map(n=>({name:n,items:[blankMasterItem()]}));
   else boqEdit.items=b?its.map(i=>({id:i.id,description:i.description,unit:i.unit||'',qty:i.qty,unit_price:i.unit_price,account_code:i.account_code||'',acc_label:accLabel(i.account_code),master_item_id:i.master_item_id||''})):[blankBoqRow()];
   document.getElementById('boq-project').innerHTML='<option value="">اختر...</option>'+allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name)}</option>`).join('');
-  document.getElementById('boq-contractor').innerHTML='<option value="">اختر...</option>'+allVendors.filter(v=>v.type==='مقاول').map(v=>`<option value="${v.id}">${escHtml(v.name)}</option>`).join('');
+  document.getElementById('boq-contractor').innerHTML='<option value="">اختر...</option>'+allVendors.map(v=>`<option value="${v.id}">${escHtml(v.name)}</option>`).join('');
   document.getElementById('boq-contractor-wrap').style.display=k==='رئيسية'?'none':'';
   document.getElementById('boq-cc-wrap').style.display=k==='رئيسية'?'none':'';
   document.getElementById('boq-number').value=b?b.boq_number:'';
@@ -5013,11 +5012,10 @@ function validateVendorsImport(rawRows,ctx){
   const seen=new Set(), out=[];
   rawRows.forEach((r0,idx)=>{
     const r=normKeys(r0); if(rowIsEmpty(r)) return;
-    const errs=[], code=pickField(r,['الكود','كود']), name=pickField(r,['الاسم','اسم','اسم الطرف']), type=normVendorType(pickField(r,['النوع (مورد/مقاول)','النوع','نوع'])),
+    const errs=[], code=pickField(r,['الكود','كود']), name=pickField(r,['الاسم','اسم','اسم الطرف']), type='مورد',
       phone=pickField(r,['التليفون','الهاتف','تليفون','رقم التليفون']), notes=pickField(r,['ملاحظات','ملاحظة']);
     if(!code) errs.push('الكود ناقص'); else { const k=code.toLowerCase(); if(exCode.has(k)) errs.push('الكود موجود بالفعل'); if(seen.has(k)) errs.push('الكود مكرر في الملف'); seen.add(k); }
     if(!name) errs.push('الاسم ناقص');
-    if(!type) errs.push('النوع لازم يكون مورد أو مقاول');
     out.push({row:idx+2,errors:errs,ok:errs.length===0,code,name,type:type||'',phone,notes});
   });
   return out;
@@ -5103,7 +5101,7 @@ async function codingTemplate(){
   add('مراكز التكلفة',[['المشروع','المستوى','الكود','الاسم','يتبع (للمستوى 2)'],['المشروع الرئيسي',1,'B1','عمارة 1',''],['المشروع الرئيسي',2,'B1-101','شقة 101','B1'],['المشروع الرئيسي',2,'B1-102','شقة 102','B1']],[30,10,12,30,24]);
   add('المجموعات',[['الكود','اسم المجموعة','كود الحساب','اسم الحساب'],['G01','أسمنت','120203002000','تكاليف أسمنت']],[12,34,18,34]);
   add('الأصناف',[['كود الصنف','اسم الصنف','الوحدة','حد أدنى','كود المجموعة'],['G01-0001','أسمنت بورتلاندي','طن',0,'G01']],[16,40,10,10,16]);
-  add('الأطراف',[['الكود','الاسم','النوع (مورد/مقاول)','التليفون','ملاحظات'],['V001','شركة مثال للتوريدات','مورد','',''],['C001','مقاول مثال','مقاول','','']],[12,34,22,16,30]);
+  add('الأطراف',[['الكود','الاسم','التليفون','ملاحظات'],['V001','شركة مثال','','']],[12,34,16,30]);
   add('مرجع الحسابات',[['كود الحساب','اسم الحساب']].concat(expenseAccounts.filter(a=>a.level>=4).map(a=>[a.account_code,a.account_name])),[18,50]);
   XLSX.writeFile(wb,'coding_template.xlsx');
 }
@@ -5122,7 +5120,7 @@ async function codingBackup(only){
     add('مراكز التكلفة',[['المشروع','المستوى','الكود','الاسم','يتبع (للمستوى 2)']].concat(ccs.slice().sort((a,b)=>(a.level||1)-(b.level||1)||a.id-b.id).map(c=>{ const par=ccById.get(c.parent_id); return [(pById.get(c.project_id)||{}).name||'',c.level||1,c.code||'',c.name,par?(par.code||par.name):'']; })),[30,10,12,30,24]);
     add('المجموعات',[['الكود','اسم المجموعة','كود الحساب','اسم الحساب']].concat(grps.map(g=>[g.code||'',g.name,g.account_code||'',g.account_code?(accName[g.account_code]||''):''])),[12,34,18,34]);
     add('الأصناف',[['كود الصنف','اسم الصنف','الوحدة','حد أدنى','كود المجموعة']].concat(items.map(i=>{ const g=gById.get(i.group_id); return [i.code||'',i.name,i.unit||'',i.min_qty||0,g?(g.code||g.name):'']; })),[16,40,10,10,16]);
-    add('الأطراف',[['الكود','الاسم','النوع (مورد/مقاول)','التليفون','ملاحظات']].concat(vends.map(v=>[v.code||'',v.name,v.type||'',v.phone||'',v.notes||''])),[12,34,22,16,30]);
+    add('الأطراف',[['الكود','الاسم','التليفون','ملاحظات']].concat(vends.map(v=>[v.code||'',v.name,v.phone||'',v.notes||''])),[12,34,16,30]);
     add('مرجع_شجرة_الحسابات',[['account_code','account_name','level','parent_code']].concat(coa.map(a=>[a.account_code,a.account_name,a.level,a.parent_code||''])),[16,50,8,16]);
     add('مرجع_المستخدمين',[['name','email','role','active']].concat(prof.map(u=>[u.name||'',u.email||'',u.role||'',u.active])),[24,30,14,8]);
     add('مرجع_الصلاحيات',[['role','module','can_view','can_add','can_edit','can_delete']].concat(perms.map(p=>[p.role,p.module,p.can_view,p.can_add,p.can_edit,p.can_delete])),[14,18,10,10,10,10]);
@@ -6833,15 +6831,14 @@ function handleVendorsImport(e){
       const wb=XLSX.read(ev.target.result,{type:'array'});
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});
       const existing=new Map(allVendors.filter(v=>v.code).map(v=>[String(v.code).trim().toLowerCase(),v]));
-      const seen=new Set();vendorsImportRows=[];
+      const seen=new Set();vendorsImportRows=[];let autoVN=nextSeq(allVendors.map(v=>v.code),/^[VvCc]-?(\d+)$/);
       rows.slice(1).forEach((r,i)=>{
         if(!r.some(c=>String(c).trim()))return;
-        const code=String(r[0]||'').trim(),name=String(r[1]||'').trim(),type=normVendorType(r[2]);
-        const phone=String(r[3]||'').trim(),notes=String(r[4]||'').trim();
+        let code=String(r[0]||'').trim();const name=String(r[1]||'').trim(),type='مورد';
+        const phone=String(r[2]||'').trim(),notes=String(r[3]||'').trim();
+        if(!code&&name){code='V'+zpad(autoVN++,3);}
         let err='';
-        if(!code)err='الكود فاضي';
-        else if(!name)err='الاسم فاضي';
-        else if(!type)err='النوع لازم يكون مورد أو مقاول';
+        if(!name)err='الاسم فاضي';
         else if(seen.has(code.toLowerCase()))err='الكود متكرر في الملف';
         seen.add(code.toLowerCase());
         const ex=existing.get(code.toLowerCase());
@@ -6858,8 +6855,8 @@ function renderVendorsImportPreview(){
   const nNew=R.filter(r=>r.status==='جديد').length,nUpd=R.filter(r=>r.status==='تحديث').length,nErr=R.filter(r=>r.status==='خطأ').length;
   let h=`<div style="margin-bottom:10px">جديد: <b>${nNew}</b> &nbsp; هيتحدّث: <b>${nUpd}</b> &nbsp; فيه خطأ: <b style="color:#ef4444">${nErr}</b></div>`;
   if(nErr)h+='<div class="msg error" style="margin-bottom:10px">الصفوف اللي فيها خطأ مش هتتستورد. صلّحها في الملف وارفعه تاني، أو كمّل بالباقي.</div>';
-  h+='<div class="tbl-wrap" style="max-height:340px;overflow:auto"><table><thead><tr><th>صف</th><th>الحالة</th><th>الكود</th><th>الاسم</th><th>النوع</th><th>الهاتف</th><th>ملاحظة</th></tr></thead><tbody>';
-  R.forEach(r=>{h+=`<tr><td>${r.line}</td><td style="color:${r.status==='خطأ'?'#ef4444':r.status==='تحديث'?'#f59e0b':'#10b981'}">${r.status}</td><td>${escHtml(r.code)}</td><td>${escHtml(r.name)}</td><td>${escHtml(r.type||'')}</td><td>${escHtml(r.phone)}</td><td style="font-size:12px">${escHtml(r.err)}</td></tr>`;});
+  h+='<div class="tbl-wrap" style="max-height:340px;overflow:auto"><table><thead><tr><th>صف</th><th>الحالة</th><th>الكود</th><th>الاسم</th><th>الهاتف</th><th>ملاحظة</th></tr></thead><tbody>';
+  R.forEach(r=>{h+=`<tr><td>${r.line}</td><td style="color:${r.status==='خطأ'?'#ef4444':r.status==='تحديث'?'#f59e0b':'#10b981'}">${r.status}</td><td>${escHtml(r.code)}</td><td>${escHtml(r.name)}</td><td>${escHtml(r.phone)}</td><td style="font-size:12px">${escHtml(r.err)}</td></tr>`;});
   h+='</tbody></table></div>';
   document.getElementById('vendors-import-preview').innerHTML=h;
   document.getElementById('vendors-import-confirm').style.display=(nNew+nUpd)?'inline-flex':'none';
@@ -6960,7 +6957,7 @@ function addPORow(){
 function clearPORows(){poBulkRows=[];addPORow();}
 
 function renderPORows(){
-  const venOpts=allVendors.filter(v=>v.type==='مورد').map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
+  const venOpts=allVendors.map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
   let h='';
   poBulkRows.forEach((row,i)=>{
     h+=`<tr>
@@ -7539,7 +7536,7 @@ function initPQBulk(){
 function addPQRow(){pqRows.push({item_id:'',item_name:'',item_code:'',qty:'',unit:'',v1_id:'',v1_price:'',v2_id:'',v2_price:'',v3_id:'',v3_price:'',v4_id:'',v4_price:'',notes:''});renderPQRows();}
 function clearPQRows(){pqRows=[];addPQRow();}
 function renderPQRows(){
-  const venOpts=allVendors.filter(v=>v.type==='مورد').map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
+  const venOpts=allVendors.map(v=>`<option value="${v.id}">${v.name}</option>`).join('');
   let h='';
   pqRows.forEach((row,i)=>{
     h+=`<tr><td style="text-align:center;color:var(--text3);font-size:12px">${i+1}</td>
@@ -8094,8 +8091,8 @@ validateItemsImport=function(raw,ctx){
 const _valVend28=validateVendorsImport;
 validateVendorsImport=function(raw,ctx){
   const out=_valVend28(raw,ctx), cnt={};
-  out.forEach(r=>{ if(r.code||!r.type) return;
-    const pf=r.type==='مورد'?'V':'C';
+  out.forEach(r=>{ if(r.code) return;
+    const pf='V';
     if(cnt[pf]===undefined) cnt[pf]=nextSeq(ctx.vendors.map(v=>v.code),new RegExp('^'+pf+'(\\d+)$'));
     r.code=pf+zpad(cnt[pf]++,3); r.errors=r.errors.filter(e=>e!=='الكود ناقص'); r.ok=r.errors.length===0; r.auto=true;});
   return out;
@@ -8302,6 +8299,84 @@ handleItemsImport=function(e){
   };
   reader.readAsArrayBuffer(file);
 };
+
+
+// ===== v36: suppliers and contractors = one list, one code series, no type =====
+(function(){
+  const f=document.getElementById('vendor-type-filter'); if(f) f.style.display='none';
+  const t=document.getElementById('vm-type'); const g=t&&(t.closest('.form-group')||t); if(g) g.style.display='none';
+  const b=document.getElementById('vm-type-badge'); if(b) b.style.display='none';
+})();
+// search: text typed matches anywhere in the name (start first, then contains); consecutive letters, spaces ignored between words
+function partyMatch(name,q){
+  const n=normAr(name), k=normAr(q); if(!k) return 0;
+  if(n.startsWith(k)) return 1;
+  if(n.includes(k)) return 2;
+  const words=k.split(' ').filter(Boolean);
+  if(words.length>1&&words.every(w=>n.includes(w))) return 3;
+  return -1;
+}
+renderVendorsTable=function(){
+  const q=(document.getElementById('vendor-search')?.value||'').trim();
+  let data=allVendors.map(v=>({v,m:q?Math.min(...[partyMatch(v.name,q),partyMatch(v.code||'',q)].map(x=>x<0?99:x)):0})).filter(x=>x.m<99).sort((a,b)=>a.m-b.m||String(a.v.name).localeCompare(String(b.v.name),'ar')).map(x=>x.v);
+  if(!data.length){document.getElementById('vendors-table').innerHTML='<div class="empty"><div class="ico">🤝</div><p>لا يوجد موردين ومقاولين</p></div>';return;}
+  let h='<div class="tbl-wrap"><table><thead><tr><th>الكود</th><th>الاسم</th><th>الهاتف</th><th>ملاحظات</th><th>إجراءات</th></tr></thead><tbody>';
+  data.forEach(v=>{
+    h+=`<tr><td style="font-family:monospace">${escHtml(v.code||'-')}</td><td style="font-weight:600">${escHtml(v.name)}</td><td>${escHtml(v.phone||'-')}</td><td style="font-size:12px;color:var(--text2)">${escHtml(v.notes||'-')}</td>
+    <td><button class="btn btn-ghost btn-sm" onclick="openVendorModal('مورد',${v.id})">✏️</button> <button class="btn btn-danger btn-sm" onclick="deleteVendor(${v.id})">🗑️</button></td></tr>`;
+  });
+  document.getElementById('vendors-table').innerHTML=h+'</tbody></table></div>';
+};
+// modal: single series V001..., type fixed
+const _openVend36=openVendorModal;
+openVendorModal=function(type,id){
+  _openVend36.call(this,'مورد',id);
+  const sel=document.getElementById('vm-type'); if(sel) sel.value='مورد';
+  document.getElementById('vm-title').textContent=id?'تعديل مورد / مقاول':'مورد / مقاول جديد';
+  if(!id) document.getElementById('vm-code').value='V'+zpad(nextSeq(allVendors.map(v=>v.code),/^[VvCc]-?(\d+)$/),3);
+};
+const _saveVend36=saveVendor;
+saveVendor=function(){ const sel=document.getElementById('vm-type'); if(sel) sel.value='مورد'; return _saveVend36.apply(this,arguments); };
+// imports
+downloadVendorsTemplate=function(){
+  const ws=XLSX.utils.aoa_to_sheet([['الكود','الاسم','الهاتف','ملاحظات'],['','شركة مثال','01000000000','الكود اختياري، لو سبته فاضي بيتعمل أوتوماتيك']]);
+  ws['!cols']=[{wch:14},{wch:34},{wch:16},{wch:40}];
+  const wb=XLSX.utils.book_new(); wb.Workbook={Views:[{RTL:true}]}; XLSX.utils.book_append_sheet(wb,ws,'الأطراف');
+  XLSX.writeFile(wb,'نموذج_الموردين_والمقاولين.xlsx');
+};
+// ===== searchable picker for every party select =====
+const PARTY_SEL='#bulk-supplier, #boq-contractor, select[onchange*="setRowVendor"], select[id$="party"]';
+function enhanceParty(sel){
+  if(sel.dataset.srch) return; sel.dataset.srch='1';
+  const wrap=document.createElement('div'); wrap.style.cssText='position:relative;width:100%';
+  const inp=document.createElement('input'); inp.type='text'; inp.autocomplete='off'; inp.placeholder='اكتب جزء من الاسم أو الكود...';
+  inp.className=sel.className; inp.style.cssText=(sel.getAttribute('style')||'')+';width:100%;box-sizing:border-box;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text)';
+  const dd=document.createElement('div'); dd.style.cssText='display:none;position:absolute;z-index:9999;top:100%;right:0;left:0;max-height:260px;overflow:auto;background:var(--bg2);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px #0006';
+  sel.parentNode.insertBefore(wrap,sel); wrap.appendChild(inp); wrap.appendChild(dd); wrap.appendChild(sel); sel.style.display='none';
+  const cur=()=>{const o=sel.options[sel.selectedIndex]; return o&&o.value?o.textContent:'';};
+  const sync=()=>{ if(document.activeElement!==inp) inp.value=cur(); };
+  const show=()=>{
+    const q=inp.value.trim()===cur()?'':inp.value.trim();
+    const opts=[...sel.options].filter(o=>o.value).map(o=>({o,m:q?partyMatch(o.textContent,q):0})).filter(x=>x.m>=0).sort((a,b)=>a.m-b.m).slice(0,60);
+    dd.innerHTML=opts.length?'':'<div style="padding:8px;color:var(--text3);font-size:12px">مفيش نتيجة</div>';
+    const clear=document.createElement('div'); clear.textContent='— بدون —'; clear.style.cssText='padding:6px 10px;cursor:pointer;color:var(--text3);font-size:12px';
+    clear.onmousedown=ev=>{ev.preventDefault();sel.value='';sel.dispatchEvent(new Event('change',{bubbles:true}));inp.value='';dd.style.display='none';};
+    dd.appendChild(clear);
+    opts.forEach(x=>{const d=document.createElement('div'); d.textContent=x.o.textContent; d.style.cssText='padding:6px 10px;cursor:pointer;font-size:13px';
+      d.onmouseenter=()=>d.style.background='var(--bg3)'; d.onmouseleave=()=>d.style.background='';
+      d.onmousedown=ev=>{ev.preventDefault();sel.value=x.o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));inp.value=x.o.textContent;dd.style.display='none';inp.blur();};
+      dd.appendChild(d);});
+    dd.style.display='block';
+  };
+  inp.addEventListener('focus',()=>{inp.select();show();});
+  inp.addEventListener('input',show);
+  inp.addEventListener('blur',()=>{setTimeout(()=>{dd.style.display='none';inp.value=cur();},150);});
+  sel.addEventListener('change',sync);
+  sel._srchSync=sync; sync();
+}
+function enhanceAllParty(){ document.querySelectorAll(PARTY_SEL).forEach(enhanceParty); document.querySelectorAll('select[data-srch]').forEach(s=>s._srchSync&&s._srchSync()); }
+new MutationObserver(()=>{ clearTimeout(window._enhT); window._enhT=setTimeout(enhanceAllParty,80); }).observe(document.body,{childList:true,subtree:true});
+setInterval(enhanceAllParty,1500);
 
 </script>
 </body>
