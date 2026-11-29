@@ -8281,6 +8281,28 @@ openItemModal=function(id){ _openItem34.apply(this,arguments); _autoCC34=''; ens
 const _autoItem34=autoItemCode;
 autoItemCode=function(){ _autoItem34.apply(this,arguments); fillItemCC(); };
 
+
+// ===== v35: items import reads columns by header (was by position: group/unit/min got lost) =====
+handleItemsImport=function(e){
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=async ev=>{
+    try{
+      await ensureAccountsLoaded();
+      const wb=XLSX.read(ev.target.result,{type:'array'});
+      const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:'',raw:false});
+      const v=validateItemsImport(raw,{items:allItems,groups:allGroups});
+      const good=v.filter(r=>r.ok), bad=v.filter(r=>!r.ok);
+      importItemsData=good.map(r=>({code:r.code,name:r.name,unit:r.unit,min_qty:r.min_qty,group_id:r.group_id,cost_center:grpAccName({group_id:r.group_id})||null}));
+      let h='<div class="msg success">✅ '+good.length+' صنف سليم هيتحفظ (مربوط بمجموعته ووحدته)</div>';
+      if(bad.length) h+='<div class="msg error" style="margin-top:8px">❌ '+bad.length+' صف فيه أخطاء ومش هيتحفظ:<br>'+bad.slice(0,15).map(r=>'سطر '+r.row+' ('+escHtml(r.code||'')+'): '+escHtml(r.errors.join('، '))).join('<br>')+(bad.length>15?'<br>...':'')+'</div>';
+      document.getElementById('import-preview').innerHTML=h;
+      document.getElementById('do-import-btn').style.display=good.length?'inline-flex':'none';
+    }catch(err){toast('خطأ في قراءة الملف: '+(err.message||err),'error');}
+  };
+  reader.readAsArrayBuffer(file);
+};
+
 </script>
 </body>
 </html>
