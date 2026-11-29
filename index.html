@@ -560,6 +560,7 @@ tr:hover td{background:#ffffff05;}
           <input type="text" id="doc-drive-link" placeholder="لينك الدرايف الخاص بالمستند..." style="padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:260px">
           <button class="btn btn-ghost btn-sm" onclick="saveDocLink()">💾 حفظ اللينك</button>
           <button class="btn btn-ghost" onclick="printByDocNumber()">🖨️ طباعة بالمستند</button>
+          <button class="btn btn-accent" onclick="exportMovementsLog()">📥 تصدير سجل الحركات (Excel)</button>
         </div>
       </div>
       <div class="card">
@@ -7522,6 +7523,52 @@ function cbMatch(hay,q){
   });
   document.addEventListener('focusout',e=>{ if(e.target===cur) setTimeout(()=>{ if(document.activeElement!==cur) close(); },150); });
   window.addEventListener('resize',close);
+})();
+
+// ===== v23: تصدير سجل الحركات كامل (نسخة احتياطية) + زرار Excel عام في صفحات القوائم =====
+async function exportMovementsLog(){
+  try{
+    toast('جاري تحميل كل الحركات...','success');
+    await loadMovements();
+    const L=(allMovements||[]).slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||''))||((a.id||0)-(b.id||0)));
+    if(!L.length){toast('مفيش حركات للتصدير','error');return;}
+    const it=m=>m.items||allItems.find(i=>i.id===m.item_id)||{};
+    const proj=m=>m.projects?.name||(allProjects.find(p=>p.id===m.project_id)||{}).name||'';
+    const headers=['رقم الحركة (id)','التاريخ','وقت التسجيل','رقم المستند','النوع','نوع الحركة','المشروع / المخزن','كود الصنف','اسم الصنف','الوحدة','الكمية','سعر الوحدة','قيمة FIFO (التكلفة)','المورد / المقاول','كود الحساب','مركز تكلفة 1','مركز تكلفة 2','البيان','رقم أمر الشراء','item_id','project_id','vendor_id'];
+    const rows=L.map(m=>[m.id,String(m.created_at||'').slice(0,10),m.created_at||'',m.doc_number||'',m.type||'',m.move_kind||'',proj(m),it(m).code||'',it(m).name||'',it(m).unit||'',(+m.qty)||0,m.unit_price==null?'':(+m.unit_price),m.fifo_cost==null?'':(+m.fifo_cost),repVen(m.vendor_id,m.supplier||''),m.account_code||'',repCCN(m.cost_center_id),repCCN(m.cost_center2_id),m.notes||'',m.po_id||'',m.item_id||'',m.project_id||'',m.vendor_id||'']);
+    await xlsxPretty('سجل الحركات - '+new Date().toISOString().slice(0,10)+'.xlsx',[{name:'سجل الحركات',title:'سجل الحركات الكامل ('+rows.length+' حركة)',headers,rows}]);
+    toast('✅ تم تصدير '+rows.length+' حركة','success');
+  }catch(e){ console.error(e); toast('تعذّر التصدير: '+(e.message||e),'error'); }
+}
+const XL_PAGES=['purchase-orders','price-quotes','projects','cost-centers','vendors','items','groups','coa','ledger','extracts','boqs','vouchers'];
+function exportPageTables(name){
+  const pg=document.getElementById('page-'+name); if(!pg) return;
+  const title=(pg.querySelector('.page-header h2')?.textContent||name).trim();
+  const sheets=[];
+  pg.querySelectorAll('table').forEach((t,ti)=>{
+    const ths=Array.from(t.querySelectorAll('thead th'));
+    const keep=ths.map((th,i)=>th.textContent.trim()?i:-1).filter(i=>i>=0);
+    if(!keep.length) return;
+    const rows=Array.from(t.querySelectorAll('tbody tr')).map(tr=>{
+      const tds=Array.from(tr.children);
+      return keep.map(i=>{const v=(tds[i]?.textContent||'').replace(/\s+/g,' ').trim(); return (v!==''&&/^-?\d+(\.\d+)?$/.test(v)&&v.length<10&&!/^0\d/.test(v))?+v:v;});
+    }).filter(r=>r.some(x=>x!==''));
+    if(rows.length) sheets.push({name:(sheets.length?(title+' '+(ti+1)):title).slice(0,31),title:title,headers:keep.map(i=>ths[i].textContent.trim()),rows});
+  });
+  if(!sheets.length){toast('مفيش بيانات معروضة للتصدير، افتح الصفحة واستنى التحميل','error');return;}
+  xlsxPretty(title.replace(/[\\/:*?"<>|]/g,'-').slice(0,60)+'.xlsx',sheets);
+}
+function addXlBtn(name){
+  if(!XL_PAGES.includes(name)) return;
+  const pg=document.getElementById('page-'+name); if(!pg||pg.querySelector('.xl-auto')) return;
+  const hd=pg.querySelector('.page-header'); if(!hd) return;
+  const b=document.createElement('button'); b.className='btn btn-ghost xl-auto'; b.textContent='📥 تصدير Excel';
+  b.onclick=()=>exportPageTables(name);
+  const box=hd.querySelector('div[style*="flex"]')||hd; box.appendChild(b);
+}
+(function(){
+  const _sp=showPage;
+  showPage=function(name){ const r=_sp.apply(this,arguments); try{ addXlBtn(name); }catch(e){} return r; };
 })();
 </script>
 </body>
