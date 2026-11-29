@@ -4849,9 +4849,11 @@ async function loadCOA(){
   while(true){
     const {data:page,error}=await sb.from('chart_of_accounts').select('*').order('account_code',{ascending:true}).range(from,from+999);
     if(error){
-      document.getElementById('coa-tree').innerHTML='<div class="empty"><div class="ico">⚠️</div><p>لسه معملتش SQL شجرة الحسابات في Supabase</p></div>';
+      window.cbCoaErr=error.message||String(error);
+      const _t=document.getElementById('coa-tree'); if(_t) _t.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>تعذّر تحميل شجرة الحسابات: '+escHtml(window.cbCoaErr)+'</p></div>';
       return;
     }
+    window.cbCoaErr='';
     if(!page||!page.length)break;
     data=[...data,...page];
     if(page.length<1000)break;
@@ -4860,7 +4862,7 @@ async function loadCOA(){
   allCOA=data;
   const stmtList=document.getElementById('stmt-acc-list');
   if(stmtList) stmtList.innerHTML=allCOA.map(a=>`<option value="${a.account_code} - ${a.account_name}"></option>`).join('');
-  filterCOA();
+  try{ filterCOA(); }catch(e){ console.warn('filterCOA',e); }
 }
 function filterCOA(){
   const q=document.getElementById('coa-search')?.value.trim().toLowerCase()||'';
@@ -5300,7 +5302,9 @@ function repOkP(pid,f){return !f.project||String(pid)===String(f.project);}
 function repAccCode(txt){
   const v=(txt||'').trim(); if(!v) return '';
   const a=(allCOA||[]).find(x=>(x.account_code+' - '+x.account_name)===v)||(allCOA||[]).find(x=>x.account_code===v)||(allCOA||[]).find(x=>x.account_name===v);
-  return a?a.account_code:'';
+  if(a) return a.account_code;
+  const hits=(allCOA||[]).filter(x=>cbMatch(x.account_code+' '+x.account_name,v));
+  return hits.length===1?hits[0].account_code:'';
 }
 const repPN=id=>allProjects.find(p=>String(p.id)===String(id))?.name||'';
 const repCCN=id=>allCostCenters.find(c=>String(c.id)===String(id))?.name||'';
@@ -5543,9 +5547,12 @@ REPORTS.ex.push({id:'boqcost',icon:'📊',title:'تكلفة المقايسة: ا
 const LG_TYPES=['عهدة','مصروف','استحقاق','مستخلص','أصل'];
 function lgRows(f){
   const accCode=repAccCode(f.acc);
+  if(f.acc&&!accCode) throw new Error('الحساب اللي كتبته مش واضح، اختار حساب من القايمة اللي بتظهر وانت بتكتب');
+  const accSet=accCode?new Set(getDescendantCodes(accCode)):null;
   return allLedger.filter(r=>{
     if(!repOkD(r.entry_date,f)||!repOkP(r.project_id,f)) return false;
-    if(f.q&&!((r.description||'')+' '+(r.vendor_name||'')+' '+repVen(r.vendor_id,'')+' '+(r.entry_number||'')).toLowerCase().includes(f.q)) return false;
+    if(accSet&&!accSet.has(r.account_code)) return false;
+    if(f.q&&!cbMatch((r.description||'')+' '+(r.vendor_name||'')+' '+repVen(r.vendor_id,'')+' '+(r.entry_number||'')+' '+(r.account_code||'')+' '+repAN(r.account_code||''),f.q)) return false;
     return true;
   });
 }
@@ -7447,6 +7454,76 @@ function renderInvTable(data){
   const pt=document.getElementById('inv-page-total');
   if(pt)pt.innerHTML=`إجمالي هذه الصفحة — الكمية: <strong>${pageQty.toLocaleString('ar-EG')}</strong> | القيمة: <strong style="color:#10b981">${pageVal.toLocaleString('ar-EG',{minimumFractionDigits:0})} ج</strong>`;
 }
+
+// ===== v21: مربع بحث موحّد (اكتب واختار في خانة واحدة) لكل خانات القوائم =====
+function cbNorm(t){
+  return String(t==null?'':t).toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u0640]/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')
+    .replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/\s+/g,' ').trim();
+}
+function cbMatch(hay,q){
+  const h=cbNorm(hay), ws=cbNorm(q).split(' ').filter(Boolean);
+  return ws.every(w=>h.includes(w));
+}
+(function(){
+  let box=null, cur=null, items=[], sel=-1;
+  const css=document.createElement('style');
+  css.textContent='.cb-box{position:fixed;z-index:99999;background:var(--bg2);border:1px solid var(--accent);border-radius:8px;max-height:280px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.5);direction:rtl;font-family:Cairo,sans-serif}.cb-it{padding:7px 10px;font-size:13px;color:var(--text);cursor:pointer;border-bottom:1px solid var(--border)}.cb-it.on,.cb-it:hover{background:var(--accent);color:#fff}.cb-more,.cb-none{padding:7px 10px;font-size:12px;color:var(--text3)}';
+  document.head.appendChild(css);
+  function source(inp){
+    if(/^rf-.*-acc$|^stmt-acc-input$/.test(inp.id)&&Array.isArray(allCOA)&&allCOA.length)
+      return allCOA.map(a=>a.account_code+' - '+a.account_name);
+    if(inp.id==='lg-account'&&Array.isArray(allCOA)&&allCOA.length)
+      return allCOA.filter(a=>(a.level||0)>=4).map(a=>a.account_code+' - '+a.account_name);
+    const dl=document.getElementById(inp.dataset.cbl||'');
+    if(!dl) return [];
+    return Array.from(dl.options).map(o=>o.value||o.textContent).filter(Boolean);
+  }
+  function close(){ if(box){box.remove();box=null;} cur=null; items=[]; sel=-1; }
+  function pick(v){
+    const inp=cur; if(!inp) return;
+    inp.value=v; close();
+    inp.dispatchEvent(new Event('input',{bubbles:true}));
+    inp.dispatchEvent(new Event('change',{bubbles:true}));
+  }
+  function render(inp){
+    const q=inp.value||'';
+    const all=source(inp);
+    const m=q.trim()?all.filter(v=>cbMatch(v,q)):all;
+    items=m.slice(0,60); sel=-1; cur=inp;
+    if(!box){box=document.createElement('div');box.className='cb-box';document.body.appendChild(box);}
+    const r=inp.getBoundingClientRect();
+    box.style.left=r.left+'px'; box.style.top=(r.bottom+2)+'px'; box.style.width=Math.max(r.width,260)+'px';
+    box.innerHTML=items.length?items.map((v,i)=>'<div class="cb-it" data-i="'+i+'">'+escHtml(v)+'</div>').join('')+(m.length>60?'<div class="cb-more">+'+(m.length-60)+' نتيجة كمان، كمّل كتابة عشان تضيّق</div>':''):'<div class="cb-none">'+((/^rf-.*-acc$|^stmt-acc-input$|^lg-account$/.test(inp.id)&&!(allCOA&&allCOA.length))?(window.cbCoaErr?('تعذّر تحميل الحسابات: '+escHtml(window.cbCoaErr)):'جاري تحميل الحسابات...'):'مفيش نتائج')+'</div>';
+  }
+  function hl(){ if(!box) return; box.querySelectorAll('.cb-it').forEach((e,i)=>{e.classList.toggle('on',i===sel); if(i===sel) e.scrollIntoView({block:'nearest'});}); }
+  document.addEventListener('focusin',e=>{
+    const t=e.target;
+    if(!(t&&t.tagName==='INPUT')) return;
+    if(t.hasAttribute('list')){ t.dataset.cbl=t.getAttribute('list'); t.removeAttribute('list'); t.setAttribute('autocomplete','off'); }
+    if(!t.dataset.cbl) return;
+    if(/^rf-.*-acc$|^stmt-acc-input$|^lg-account$/.test(t.id)&&(!allCOA||!allCOA.length)&&typeof loadCOA==='function'){ Promise.resolve().then(()=>loadCOA()).catch(e=>{window.cbCoaErr=e.message||String(e);}).then(()=>{ if(document.activeElement===t) render(t); }); }
+    render(t);
+  });
+  document.addEventListener('input',e=>{ const t=e.target; if(t&&t.tagName==='INPUT'&&t.dataset.cbl&&document.activeElement===t) render(t); });
+  document.addEventListener('mousedown',e=>{
+    const it=e.target.closest&&e.target.closest('.cb-it');
+    if(it){ e.preventDefault(); pick(items[+it.dataset.i]); return; }
+    if(box&&!(e.target.closest&&e.target.closest('.cb-box'))&&e.target!==cur) close();
+  });
+  document.addEventListener('keydown',e=>{
+    if(!box||!cur||e.target!==cur) return;
+    if(e.key==='ArrowDown'){e.preventDefault(); sel=Math.min(items.length-1,sel+1); hl();}
+    else if(e.key==='ArrowUp'){e.preventDefault(); sel=Math.max(0,sel-1); hl();}
+    else if(e.key==='Enter'){ if(sel>=0){e.preventDefault(); pick(items[sel]);} else if(items.length===1){e.preventDefault(); pick(items[0]);} }
+    else if(e.key==='Escape'||e.key==='Tab'){ close(); }
+  });
+  document.addEventListener('focusout',e=>{ if(e.target===cur) setTimeout(()=>{ if(document.activeElement!==cur) close(); },150); });
+  window.addEventListener('resize',close);
+})();
 </script>
 </body>
 </html>
+
