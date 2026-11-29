@@ -613,8 +613,8 @@ tr:hover td{background:#ffffff05;}
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:8px">
           <div id="bulk-preview" style="font-size:13px;color:var(--text2)">أضف أصناف لتظهر الملخص</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn btn-ghost btn-sm" onclick="saveDraft()">💾 مسودة</button>
-            <button class="btn btn-ghost btn-sm" onclick="loadDraft()">📂 استرداد</button>
+            
+            
             <button class="btn btn-ghost btn-sm" id="bulk-load-edit-btn" onclick="loadDocForEdit()">🔄 تحميل إذن وارد للتعديل (إضافة سعر)</button>
             <button class="btn btn-ghost" onclick="printBulkMovements()">🖨️ طباعة</button>
             <button class="btn btn-ghost" onclick="clearBulkRows()">🗑️ مسح</button>
@@ -3755,7 +3755,7 @@ function fnum(n){return (+n||0).toLocaleString('en-US',{minimumFractionDigits:2,
 function resolveAccountText(text,accounts){
   const v=String(text==null?'':text).trim();
   if(!v) return null;
-  const cm=v.match(/^(\d{12})/);
+  const cm=v.match(/(?<!\d)(\d{12})(?!\d)/);
   if(cm) return accounts.find(a=>a.account_code===cm[1])||null;
   const n=normAr(v);
   const m=accounts.filter(a=>normAr(a.account_name)===n);
@@ -4886,11 +4886,11 @@ function validateGroupsImport(rawRows,ctx){
   const out=[], seenName=new Set(), seenCode=new Set();
   rawRows.forEach((r0,idx)=>{
     const r=normKeys(r0); if(rowIsEmpty(r)) return;
-    const errs=[], code=pickField(r,['الكود','كود المجموعة']), name=pickField(r,['اسم المجموعة','الاسم','المجموعة']), accTxt=pickField(r,['حساب الشجرة (اختياري)','حساب الشجرة','الحساب']);
+    const errs=[], code=pickField(r,['الكود','كود المجموعة']), name=pickField(r,['اسم المجموعة','الاسم','المجموعة']), accCodeTxt=pickField(r,['كود الحساب','كود حساب الشجرة','كود الحساب (12 رقم)']), accNameTxt=pickField(r,['اسم الحساب','اسم حساب الشجرة']), accTxt=accCodeTxt||pickField(r,['حساب الشجرة (اختياري)','حساب الشجرة','الحساب'])||accNameTxt;
     if(!name) errs.push('اسم المجموعة ناقص');
     else { if(exName.has(normAr(name))) errs.push('المجموعة موجودة بالفعل'); if(seenName.has(normAr(name))) errs.push('مكررة في الملف'); }
     if(code){ if(exCode.has(code)) errs.push('الكود موجود بالفعل'); if(seenCode.has(code)) errs.push('الكود مكرر في الملف'); }
-    const acc=accTxt?resolveAccountText(accTxt,ctx.accounts):null;
+    const acc=accTxt?resolveAccountText(accTxt,ctx.accounts):null;  // الكود الأول، وبعدين الشكل الكامل زي الشجرة (اسم - كود أو كود - اسم)، وبعدين الاسم لوحده
     if(accTxt&&!acc) errs.push('الحساب مش مطابق لأي حساب في الشجرة');
     if(name) seenName.add(normAr(name)); if(code) seenCode.add(code);
     out.push({row:idx+2,errors:errs,ok:errs.length===0,code,name,account_code:acc?acc.account_code:null,account_label:acc?(acc.account_code+' - '+acc.account_name):accTxt});
@@ -4921,8 +4921,8 @@ async function downloadSetupTemplate(kind){
     name='cost_centers_template';
   } else {
     await ensureAccountsLoaded();
-    ws=XLSX.utils.aoa_to_sheet([['الكود','اسم المجموعة','حساب الشجرة (اختياري)'],['G01','مجموعة الأسمنت','120203002000 - تكاليف أسمنت']]); ws['!cols']=[{wch:12},{wch:34},{wch:50}];
-    ws2=XLSX.utils.aoa_to_sheet([['حسابات الشجرة (انسخ منها)']].concat(expenseAccounts.filter(a=>a.level>=4).map(a=>[a.account_code+' - '+a.account_name]))); ws2['!cols']=[{wch:64}];
+    ws=XLSX.utils.aoa_to_sheet([['الكود','اسم المجموعة','كود الحساب','اسم الحساب'],['G01','مجموعة الأسمنت','120203002000','تكاليف أسمنت']]); ws['!cols']=[{wch:12},{wch:34},{wch:18},{wch:34}];
+    ws2=XLSX.utils.aoa_to_sheet([['كود الحساب','اسم الحساب']].concat(expenseAccounts.filter(a=>a.level>=4).map(a=>[a.account_code,a.account_name]))); ws2['!cols']=[{wch:18},{wch:50}];
     name='groups_template';
   }
   XLSX.utils.book_append_sheet(wb,ws,'البيانات'); XLSX.utils.book_append_sheet(wb,ws2,'قوائم للمراجعة');
@@ -5101,10 +5101,10 @@ async function codingTemplate(){
   const {wb,add}=codingBookFrom();
   add('المشاريع',[['الكود','اسم المشروع','اسم المخزن'],['P01','المشروع الرئيسي','مخزن المشروع الرئيسي']],[12,34,34]);
   add('مراكز التكلفة',[['المشروع','المستوى','الكود','الاسم','يتبع (للمستوى 2)'],['المشروع الرئيسي',1,'B1','عمارة 1',''],['المشروع الرئيسي',2,'B1-101','شقة 101','B1'],['المشروع الرئيسي',2,'B1-102','شقة 102','B1']],[30,10,12,30,24]);
-  add('المجموعات',[['الكود','اسم المجموعة','حساب الشجرة'],['G01','أسمنت','انسخ من شيت مرجع الحسابات']],[12,34,60]);
+  add('المجموعات',[['الكود','اسم المجموعة','كود الحساب','اسم الحساب'],['G01','أسمنت','120203002000','تكاليف أسمنت']],[12,34,18,34]);
   add('الأصناف',[['كود الصنف','اسم الصنف','الوحدة','حد أدنى','كود المجموعة'],['G01-0001','أسمنت بورتلاندي','طن',0,'G01']],[16,40,10,10,16]);
   add('الأطراف',[['الكود','الاسم','النوع (مورد/مقاول)','التليفون','ملاحظات'],['V001','شركة مثال للتوريدات','مورد','',''],['C001','مقاول مثال','مقاول','','']],[12,34,22,16,30]);
-  add('مرجع الحسابات',[['حسابات الشجرة (انسخ الخلية كلها في عمود حساب الشجرة)']].concat(expenseAccounts.filter(a=>a.level>=4).map(a=>[a.account_code+' - '+a.account_name])),[70]);
+  add('مرجع الحسابات',[['كود الحساب','اسم الحساب']].concat(expenseAccounts.filter(a=>a.level>=4).map(a=>[a.account_code,a.account_name])),[18,50]);
   XLSX.writeFile(wb,'coding_template.xlsx');
 }
 async function codingBackup(only){
@@ -5120,7 +5120,7 @@ async function codingBackup(only){
     const {wb,add:add0}=codingBookFrom(); const add=(n,r,w)=>{ if(!only||only===n) add0(n,r,w); };
     add('المشاريع',[['الكود','اسم المشروع','اسم المخزن']].concat(projs.map(p=>[p.code||'',p.name,p.warehouse_name||''])),[12,34,34]);
     add('مراكز التكلفة',[['المشروع','المستوى','الكود','الاسم','يتبع (للمستوى 2)']].concat(ccs.slice().sort((a,b)=>(a.level||1)-(b.level||1)||a.id-b.id).map(c=>{ const par=ccById.get(c.parent_id); return [(pById.get(c.project_id)||{}).name||'',c.level||1,c.code||'',c.name,par?(par.code||par.name):'']; })),[30,10,12,30,24]);
-    add('المجموعات',[['الكود','اسم المجموعة','حساب الشجرة']].concat(grps.map(g=>[g.code||'',g.name,g.account_code?(g.account_code+' - '+(accName[g.account_code]||'')):''])),[12,34,60]);
+    add('المجموعات',[['الكود','اسم المجموعة','كود الحساب','اسم الحساب']].concat(grps.map(g=>[g.code||'',g.name,g.account_code||'',g.account_code?(accName[g.account_code]||''):''])),[12,34,18,34]);
     add('الأصناف',[['كود الصنف','اسم الصنف','الوحدة','حد أدنى','كود المجموعة']].concat(items.map(i=>{ const g=gById.get(i.group_id); return [i.code||'',i.name,i.unit||'',i.min_qty||0,g?(g.code||g.name):'']; })),[16,40,10,10,16]);
     add('الأطراف',[['الكود','الاسم','النوع (مورد/مقاول)','التليفون','ملاحظات']].concat(vends.map(v=>[v.code||'',v.name,v.type||'',v.phone||'',v.notes||''])),[12,34,22,16,30]);
     add('مرجع_شجرة_الحسابات',[['account_code','account_name','level','parent_code']].concat(coa.map(a=>[a.account_code,a.account_name,a.level,a.parent_code||''])),[16,50,8,16]);
@@ -8251,6 +8251,35 @@ saveCC=async function(){
 // hide "load receipt for edit" from storekeepers (price entry is for admin / warehouse accountant)
 const _updBulkType30=updateBulkType;
 updateBulkType=function(){_updBulkType30.apply(this,arguments);const b=document.getElementById('bulk-load-edit-btn');if(b) b.style.display=canPrice()?'':'none';};
+
+
+// ===== v34: item cost name inherited from its group's account =====
+function grpAccName(i){
+  const g=allGroups.find(x=>String(x.id)===String(i.group_id)); if(!g||!g.account_code) return '';
+  const a=(expenseAccounts||[]).find(x=>x.account_code===g.account_code); return a?a.account_name:'';
+}
+const _loadItems34=loadItems;
+loadItems=async function(){ try{await ensureAccountsLoaded();}catch(e){} return _loadItems34.apply(this,arguments); };
+const _renderItems34=renderItemsTable;
+renderItemsTable=function(data){ return _renderItems34.call(this,(data||[]).map(i=>i.cost_center?i:Object.assign({},i,{cost_center:grpAccName(i)}))); };
+let _autoCC34='';
+function fillItemCC(){
+  const sel=document.getElementById('im-cost'); if(!sel) return;
+  const g=document.getElementById('im-group').value;
+  const nm=grpAccName({group_id:g});
+  if(sel.value&&sel.value!==_autoCC34) return;
+  if(!nm){ if(sel.value===_autoCC34) sel.value=''; _autoCC34=''; return; }
+  if(![...sel.options].some(o=>o.value===nm)){const o=document.createElement('option');o.value=nm;o.textContent=nm;sel.appendChild(o);}
+  sel.value=_autoCC34=nm;
+}
+const _openItem34=openItemModal;
+openItemModal=function(id){ _openItem34.apply(this,arguments); _autoCC34=''; ensureAccountsLoaded().then(()=>{
+  const sel=document.getElementById('im-cost'); if(!sel) return;
+  const it=id?allItems.find(x=>x.id===id):null;
+  if(it&&it.cost_center&&![...sel.options].some(o=>o.value===it.cost_center)){const o=document.createElement('option');o.value=it.cost_center;o.textContent=it.cost_center;sel.appendChild(o);sel.value=it.cost_center;}
+  fillItemCC(); }); };
+const _autoItem34=autoItemCode;
+autoItemCode=function(){ _autoItem34.apply(this,arguments); fillItemCC(); };
 
 </script>
 </body>
