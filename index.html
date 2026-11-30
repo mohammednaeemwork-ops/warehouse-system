@@ -8539,7 +8539,7 @@ function findCC2(txt,cc1){ const n=_norm(txt); if(!n||!cc1) return null; return 
 function findVend(txt){ const n=_norm(txt); if(!n) return null; return allVendors.find(v=>_norm(v.name)===n||(v.code&&_norm(v.code)===n))||null; }
 importFromExcel=function(e){
   const type=document.getElementById('bulk-type').value;
-  if(typeof editDocMode!=='undefined'&&editDocMode) return _importXl41.apply(this,arguments);
+  if(typeof editDocMode!=='undefined'&&editDocMode){ editDocMode=false;editDocNumber=null;const bb=document.getElementById('bulk-edit-banner'); if(bb) bb.style.display='none'; clearBulkRows(); }
   const file=e.target.files[0]; if(!file) return;
   const isIn=type==='وارد', isTrans=type==='تحويل';
   const reader=new FileReader();
@@ -8628,25 +8628,44 @@ function showRecImportPreview(){
   box.innerHTML=h; document.body.appendChild(box);
 }
 async function runRecImport(){
-  const G=recImport.filter(g=>!g.errs.length), T=recImportType; const btn=document.getElementById('rec-import-go'); if(btn){btn.disabled=true;btn.textContent='جاري التسجيل...';}
-  const done=[], failed=[];
-  for(const g of G){
-    clearBulkRows();
-    bulkRows=g.rows.map(r=>{const c={};Object.keys(r).forEach(k=>{if(k[0]!=='_')c[k]=r[k];});return c;}); renderBulkRows();
-    if(T!=='تحويل') document.getElementById('bulk-project').value=g.project.id;
-    document.getElementById('bulk-date').value=g.date||'';
-    if(T==='وارد'){ const sup=document.getElementById('bulk-supplier'); if(sup){ sup.value=g.vendor.id; sup.dispatchEvent(new Event('change',{bubbles:true})); } }
-    if(T==='مرتجع'){ const rk=document.getElementById('bulk-return-kind'); if(rk) rk.value='للمخزن'; }
-    if(g.doc) document.getElementById('bulk-doc').value=g.doc; else { await autoGenDocNum(); }
-    const docNow=document.getElementById('bulk-doc').value;
-    try{ await saveBulkMovements(); }catch(e){ failed.push((docNow||'?')+': '+(e.message||e)); break; }
-    if(bulkRows.length===0&&document.getElementById('bulk-doc').value==='') done.push(docNow);
-    else { failed.push(docNow+': لم يتسجل (راجع رسالة الخطأ اللي ظهرت)'); break; }
-  }
+  const G=recImport.filter(g=>!g.errs.length), T=recImportType; const btn=document.getElementById('rec-import-go'); if(btn){btn.disabled=true;btn.textContent='جاري التسجيل... ('+G.length+' إذن)';}
+  editDocMode=false;editDocNumber=null;{const bb=document.getElementById('bulk-edit-banner'); if(bb) bb.style.display='none';}
+  const results=[]; const realToast=toast; let cap=[];
+  toast=function(m,t){ cap.push(String(m)); return realToast.apply(this,arguments); };
+  try{
+    for(let gi=0;gi<G.length;gi++){
+      const g=G[gi]; cap=[];
+      if(btn) btn.textContent='جاري التسجيل... '+(gi+1)+' من '+G.length;
+      clearBulkRows();
+      bulkRows=g.rows.map(r=>{const c={};Object.keys(r).forEach(k=>{if(k[0]!=='_')c[k]=r[k];});return c;}); renderBulkRows();
+      if(T!=='تحويل') document.getElementById('bulk-project').value=g.project.id;
+      document.getElementById('bulk-date').value=g.date||'';
+      if(T==='وارد'){ const sup=document.getElementById('bulk-supplier'); if(sup){ sup.value=g.vendor.id; sup.dispatchEvent(new Event('change',{bubbles:true})); } }
+      if(T==='مرتجع'){ const rk=document.getElementById('bulk-return-kind'); if(rk) rk.value='للمخزن'; }
+      if(g.doc) document.getElementById('bulk-doc').value=g.doc; else { await autoGenDocNum(); }
+      const docNow=document.getElementById('bulk-doc').value;
+      _bulkCleared28=false;
+      let err='';
+      try{ await saveBulkMovements(); }catch(e){ err=(e&&e.message)||String(e); }
+      const saved=_bulkCleared28; // set only when the save went through and the screen was cleared
+      const notes=cap.filter(m=>!/^✅ تم حفظ|^تم حفظ|حفظت إجماليات|تم الحفظ/.test(m)).join(' | ');
+      results.push({doc:docNow,saved,note:(saved?'':(err?err+' | ':''))+notes});
+      if(!saved){ clearBulkRows(); }
+    }
+  } finally { toast=realToast; }
   const box=document.getElementById('rec-import-box'); if(box) box.remove();
   recImport=null;
-  toast(`تم تسجيل ${done.length} إذن`+(failed.length?` — وقف عند: ${failed[0]}`:''),failed.length?'error':'success');
   try{ if(typeof updateBulkType==='function') updateBulkType(); }catch(e){}
+  showRecImportResult(results);
+}
+function showRecImportResult(R){
+  const ok=R.filter(r=>r.saved).length;
+  const box=document.createElement('div'); box.id='rec-result-box';
+  box.style.cssText='position:fixed;inset:0;z-index:99999;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
+  let h=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:6px">نتيجة الاستيراد</h3><div style="margin-bottom:10px">اتسجل <b style="color:#10b981">${ok}</b> إذن${R.length-ok?` &nbsp; ولم يتسجل <b style="color:#ef4444">${R.length-ok}</b>`:''} من ${R.length}</div><div class="tbl-wrap"><table><thead><tr><th>رقم الإذن</th><th>الحالة</th><th>ملاحظات</th></tr></thead><tbody>`;
+  R.forEach(r=>{ h+=`<tr><td style="font-weight:700">${escHtml(r.doc)}</td><td style="color:${r.saved?'#10b981':'#ef4444'}">${r.saved?'✅ اتسجل':'❌ لم يتسجل'}</td><td style="font-size:12px">${escHtml(r.note||'-')}</td></tr>`; });
+  h+=`</tbody></table></div><button class="btn btn-accent" style="margin-top:12px" onclick="document.getElementById('rec-result-box').remove()">تمام</button></div>`;
+  box.innerHTML=h; document.body.appendChild(box);
 }
 // templates: issue/return get a last column for the BOQ item
 const _tpl42=downloadBulkTemplate;
@@ -8789,6 +8808,8 @@ renderMovTable=function(){
 
 // note under the import button
 (function(){ const b=document.querySelector('#page-bulk-movement button[onclick*="excel-import"]'); if(b&&!document.getElementById('imp-note')){ const n=document.createElement('div'); n.id='imp-note'; n.style.cssText='font-size:11px;color:var(--text3);margin-top:4px;max-width:320px'; n.textContent='الاستيراد: كل رقم إذن بيتسجل لوحده، والمورد من عمود "المورد" في الملف. التسجيل العادي (يدوي) زي ما هو، المورد فوق.'; b.parentNode.appendChild(n); } })();
+
+(function(){const b=document.getElementById('bulk-edit-banner'); if(b&&!(typeof editDocMode!=='undefined'&&editDocMode)) b.style.display='none';})();
 </script>
 </body>
 </html>
