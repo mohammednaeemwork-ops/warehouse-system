@@ -8545,6 +8545,33 @@ function xlDateISO(v){
 }
 
 let recImport=null, recImportType='وارد';
+// v52: find the columns of a receipt file by header name (any order), fall back to template position
+function remapInHeaders(rows){
+  if(!rows.length) return null;
+  const H=rows[0].map(x=>_norm(x));
+  const find=(test,skip)=>H.findIndex((h,i)=>h&&test(h)&&!(skip&&skip.includes(i)));
+  const iSup=find(h=>/مورد|مقاول|supplier|vendor/i.test(h));
+  const used=[]; const pick=(t)=>{const i=find(t,used); if(i>=0) used.push(i); return i;};
+  const idx={
+    date:pick(h=>/تاريخ|date/i.test(h)),
+    doc:pick(h=>/رقم.*(مستند|اذن|إذن)|^(مستند|الاذن|اذن)|doc/i.test(h)),
+    proj:pick(h=>/مشروع|project/i.test(h)),
+    code:pick(h=>/كود/.test(h)&&!/مورد|مقاول/.test(h)),
+    name:pick(h=>/(اسم|^)\s*الصنف|اسم.*صنف|^صنف|item/i.test(h)&&!/كود/.test(h)),
+    qty:pick(h=>/كمي|qty|quantity/i.test(h)&&!/اقص|أقص|حد/.test(h)),
+    price:pick(h=>/سعر|price/i.test(h)),
+    unit:pick(h=>/وحد|unit/i.test(h)),
+    sup:iSup>=0?(used.push(iSup),iSup):-1,
+    max:pick(h=>/اقص|أقص|حد/.test(h)),
+    notes:pick(h=>/ملاحظ|بيان|note/i.test(h))
+  };
+  if(idx.qty<0||(idx.code<0&&idx.name<0)) return null; // header not recognised: keep template positions
+  const g=(r,k)=>idx[k]>=0?r[idx[k]]:'';
+  const out=[['التاريخ','رقم المستند','المشروع','كود الصنف','اسم الصنف','الكمية','السعر','الوحدة','المورد','أقصى كمية','ملاحظات']].concat(rows.slice(1).map(r=>[g(r,'date'),g(r,'doc'),g(r,'proj'),g(r,'code'),g(r,'name'),g(r,'qty'),g(r,'price'),g(r,'unit'),g(r,'sup'),g(r,'max'),g(r,'notes')]));
+  const nm={date:'التاريخ',doc:'رقم المستند',proj:'المشروع',code:'كود الصنف',name:'اسم الصنف',qty:'الكمية',price:'السعر',unit:'الوحدة',sup:'المورد',max:'أقصى كمية',notes:'ملاحظات'};
+  const info=Object.keys(nm).map(k=>nm[k]+': '+(idx[k]>=0?'عمود "'+String(rows[0][idx[k]]).trim()+'"':'مش موجود')).join(' | ');
+  return {rows:out,info};
+}
 const _importXl41=importFromExcel;
 const _norm=x=>normAr(String(x==null?'':x));
 function findCC1(txt,pid){ const n=_norm(txt); if(!n) return null; return allCostCenters.find(c=>(c.level||1)===1&&(!pid||String(c.project_id)===String(pid))&&(_norm(c.name)===n||(c.code&&_norm(c.code)===n)))||null; }
@@ -8560,8 +8587,10 @@ importFromExcel=function(e){
     try{
       await ensureBoqData();
       const wb=XLSX.read(ev.target.result,{type:'array',cellDates:true});
-      const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
-      const sh=whNoPrice()?-1:0, groups=[]; let lastDoc='', lastProj='', lastDate='';
+      let rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+      let sh=whNoPrice()?-1:0; window._recCols='';
+      if(isIn){ const rm=remapInHeaders(rows); if(rm){ rows=rm.rows; sh=0; window._recCols=rm.info; } }
+      const groups=[]; let lastDoc='', lastProj='', lastDate='';
       const o=isTrans?-1:0; // transfer has no project column
       rows.slice(1).forEach((r,idx)=>{
         if(!r.some(c=>String(c).trim()!=='')) return;
@@ -8638,6 +8667,7 @@ function showRecImportPreview(){
   let h=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:960px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:6px">استيراد ${lab} (إذن مستقل لكل رقم)</h3>${T==='وارد'?'<div style="margin-bottom:8px;font-size:12px;color:var(--text2)">المورد بيتاخد من عمود "المورد" في الملف لكل رقم إذن (مش من خانة المورد فوق). لو إذن ملوش مورد في الملف بيتاخد من الخانة فوق لو انت مختارها.</div>':''}<div style="margin-bottom:10px">هيتعمل <b style="color:#10b981">${ok}</b> إذن مستقل${G.length-ok?` &nbsp; وهيتخطى <b style="color:#ef4444">${G.length-ok}</b> فيهم مشكلة (مش بيتسجلوا خالص)`:''}</div><div class="tbl-wrap"><table><thead><tr><th>رقم الإذن</th><th>التاريخ</th><th>${T==='تحويل'?'—':'المشروع'}</th><th>${T==='وارد'?'المورد':'—'}</th><th>الأصناف</th><th>الحالة</th></tr></thead><tbody>`;
   G.forEach(g=>{ h+=`<tr><td style="font-weight:700">${escHtml(g.doc||'(تلقائي)')}</td><td>${escHtml(g.date||'-')}</td><td>${escHtml(g.project?.name||g.proj||'-')}</td><td>${escHtml(g.vendor?.name||(T==='وارد'?g.sup:'')||'-')}${g.srcTop?' <span style="font-size:11px;color:#f59e0b">(من خانة المورد فوق)</span>':(g.vendor&&T==='وارد'?' <span style="font-size:11px;color:#10b981">(من الملف)</span>':'')}</td><td>${g.rows.length}${g.bad.length&&T==='وارد'?` <span style="color:#f59e0b">(${g.bad.length} صنف مش متعرّف هيتخطى)</span>`:''}</td><td style="color:${g.errs.length?'#ef4444':'#10b981'};font-size:12px">${g.errs.length?g.errs.map(escHtml).join('<br>'):'جاهز'}</td></tr>`; });
   h+=`</tbody></table></div><div style="margin-top:12px;font-size:12px;color:var(--text3)">كل إذن بيتسجل لوحده بنفس منطق الحفظ العادي. الإذن اللي فيه مشكلة مش بيتسجل، صلّحه في الملف وارفعه تاني (الأذون اللي اتسجلت هتتعلّم "مسجل قبل كده").</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-accent" id="rec-import-go" ${ok?'':'disabled'} onclick="runRecImport()">✅ سجّل ${ok} إذن</button><button class="btn btn-ghost" onclick="document.getElementById('rec-import-box').remove()">إلغاء</button></div></div>`;
+  if(T==='وارد'&&window._recCols) h=h.replace('<table','<div style="font-size:11px;color:var(--text3);margin:6px 0">الأعمدة اللي اتعرفت في الملف: '+escHtml(window._recCols)+'</div><table');
   box.innerHTML=h; document.body.appendChild(box);
 }
 async function runRecImport(){
