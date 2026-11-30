@@ -6428,12 +6428,12 @@ function siteItemId(pid){ const it=masterItemsOf(pid).find(i=>String(i.descripti
 function lgBoqReq(){
   const lab=document.getElementById('lg-boq-label'); if(!lab) return;
   const v=(document.getElementById('lg-account')||{}).value||'';
-  const m=/^(\S+)\s+-/.exec(v); const req=!!(m&&m[1].startsWith('1202'));
+  const m=/^(\S+)\s+-/.exec(v); const _pv=(document.getElementById('lg-project')||{}).value; const _gp=_pv&&allProjects.find(p=>String(p.id)===String(_pv))?.kind==='عام'; const req=!!(m&&m[1].startsWith('1202'))&&!_gp;
   lab.textContent=req?'بند المقايسة * (إلزامي: الحساب من أعمال تحت التنفيذ)':'بند المقايسة (اختياري)';
   lab.style.color=req?'#ef4444':'';
 }
 document.addEventListener('input',e=>{ if(e.target&&e.target.id==='lg-account') lgBoqReq(); });
-document.addEventListener('change',e=>{ if(e.target&&e.target.id==='lg-account') lgBoqReq(); });
+document.addEventListener('change',e=>{ if(e.target&&(e.target.id==='lg-account'||e.target.id==='lg-project')) lgBoqReq(); });
 function lgBoqFill(cur){
   const sel=document.getElementById('lg-boq'); if(!sel) return;
   const pid=document.getElementById('lg-project').value;
@@ -6476,7 +6476,7 @@ async function saveLedger(){
   if(total==null&&(amount!=null||vat!=null))total=(amount||0)+(vat||0);
   if(total==null){toast('اكتب القيمة أو الإجمالي','error');return;}
   {const _ty=g('lg-type'),_pj=intv('lg-project'),_bq=intv('lg-boq');
-   if(String(code||'').startsWith('1202')){ if(!_pj){toast('الحساب ده من أعمال تحت التنفيذ (1202): اختار المشروع وبند المقايسة','error');return;} if(!_bq){toast('الحساب ده من أعمال تحت التنفيذ (1202): بند المقايسة إلزامي (لو لسه مفيش مقايسة اختار "تجهيزات الموقع")','error');return;} }}
+   if(String(code||'').startsWith('1202')&&allProjects.find(p=>String(p.id)===String(_pj))?.kind!=='عام'){ if(!_pj){toast('الحساب ده من أعمال تحت التنفيذ (1202): اختار المشروع وبند المقايسة','error');return;} if(!_bq){toast('الحساب ده من أعمال تحت التنفيذ (1202): بند المقايسة إلزامي (لو لسه مفيش مقايسة اختار "تجهيزات الموقع")','error');return;} }}
   const payload={boq_item_id:intv('lg-boq'),entry_type:g('lg-type'),entry_date:g('lg-date')||null,project_id:intv('lg-project'),cost_center_id:intv('lg-cc'),cost_center2_id:intv('lg-cc2'),
     account_code:code,account_name:name,vendor_id:intv('lg-vendor'),holder_name:(g('lg-type')==='عهدة'?lgHolderVal():null),holder_code:(g('lg-type')==='عهدة'?((lgCust||[]).find(c=>c.name===lgHolderVal())||{}).code||null:null),entry_number:g('lg-entry')||null,doc_number:g('lg-doc')||null,
     description:g('lg-desc')||null,work_item:g('lg-work')||null,unit:g('lg-unit')||null,qty:num('lg-qty'),unit_price:num('lg-price'),pct:num('lg-pct'),
@@ -6632,11 +6632,12 @@ function lgiBuild(batch){
     const inv=lgiDate(r[19]); if(inv.bad) why.push('تاريخ المستند غير صالح');
     const hKey=lgiHolderKey(sec); const holder=type==='عهدة'?(lgiHolderFor(hKey)||null):null; if(type==='عهدة'&&hKey&&!holder){ why.push('صاحب العهدة غير موجود في الشجرة'); raw.push('صاحب العهدة بالشيت: '+hKey); }
     const _is1202=!!(acc&&String(acc.account_code).startsWith('1202'));
+    const _gen=!!(cc.project_id&&allProjects.find(p=>String(p.id)===String(cc.project_id))?.kind==='عام'); const _req=_is1202&&!_gen;
     let _sid=null; { const _bt=lgiTxt(r[24]); const _its=cc.project_id?masterItemsOf(cc.project_id):[];
       if(_bt&&cc.project_id){ const nb=normAr(_bt); const hit=_its.find(i=>normAr(String(i.description).trim())===nb||String(i.seq)===_bt||normAr(boqItemLabel(i))===nb); if(hit) _sid=hit.id; else why.push('بند المقايسة "'+_bt+'" مش موجود في مقايسة المشروع'); }
-      if(!_sid&&_is1202&&cc.project_id){ const d=(lgiMap.boq||{})[cc.project_id]; _sid=d?parseInt(d):siteItemId(cc.project_id); } }
-    if(_is1202&&!cc.project_id) why.push('حساب 1202 لازم يتحدد له مشروع عشان بند المقايسة');
-    else if(_is1202&&!_sid) why.push('مفيش بند "تجهيزات الموقع" للمشروع (جهّزه من المقايسات)');
+      if(!_sid&&_req&&cc.project_id){ const d=(lgiMap.boq||{})[cc.project_id]; _sid=d?parseInt(d):siteItemId(cc.project_id); } }
+    if(_req&&!cc.project_id) why.push('حساب 1202 لازم يتحدد له مشروع عشان بند المقايسة');
+    else if(_req&&!_sid) why.push('مفيش بند "تجهيزات الموقع" للمشروع (جهّزه من المقايسات)');
     out.push({row,payload:{boq_item_id:_sid,entry_type:type,entry_date:d.v,project_id:cc.project_id||null,cost_center_id:cc.cost_center_id||null,cost_center2_id:cc.cost_center2_id||null,section_raw:sec||null,
       account_code:acc?acc.account_code:null,account_name:acc?acc.account_name:null,work_item:lgiTxt(r[6])||null,vendor_id:vendor?vendor.id:null,vendor_name:vname||null,holder_name:holder,holder_code:holder?((lgCust||[]).find(c=>c.name===holder)||{}).code||null:null,
       entry_number:en||null,doc_number:lgiTxt(r[8])||null,description:lgiTxt(r[9])||null,unit:lgiTxt(r[10])||null,qty,unit_price:price,pct,amount,vat,total,
@@ -6684,7 +6685,7 @@ function lgiRender(){
   <table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th ${th}>الحساب في الشيت</th><th ${th}>السطور</th><th ${th}>حساب الشجرة</th></tr>`+
   accKeys.slice().sort((a,b)=>((!!lgiMap.acc[a])-(!!lgiMap.acc[b]))||(lgiMeta.accs[b].n-lgiMeta.accs[a].n)).map(k=>{const i=accKeys.indexOf(k);return `<tr><td ${td}>${k?escHtml(k):'بلانك'}</td><td ${td}>${lgiMeta.accs[k].n}</td><td ${td}>${k?`<input list="lgi-coa-list" style="min-width:280px" value="${escHtml(accLab(lgiMap.acc[k]))}" onchange="lgiSetAcc(${i},this.value)">${lgiMap.acc[k]?'':' <span style="color:#d97706">⚠️</span>'}`:'—'}</td></tr>`;}).join('')+`</table>`;
   window.lgiAccKeys=accKeys;
-  const _bp={}; lgiBuilt.forEach(o=>{ const p=o.payload; if(p.project_id&&String(p.account_code||'').startsWith('1202')) _bp[p.project_id]=(_bp[p.project_id]||0)+1; });
+  const _bp={}; lgiBuilt.forEach(o=>{ const p=o.payload; if(p.project_id&&String(p.account_code||'').startsWith('1202')&&allProjects.find(x=>String(x.id)===String(p.project_id))?.kind!=='عام') _bp[p.project_id]=(_bp[p.project_id]||0)+1; });
   const _bpk=Object.keys(_bp);
   const bh=`<h4 style="margin:14px 0 4px">5) بند المقايسة لقيود أعمال تحت التنفيذ (1202)</h4>
   <div style="font-size:12px;color:var(--text3);margin-bottom:4px">كل سطر على حساب 1202 لازم يتربط ببند. اختار بند لكل مشروع (الافتراضي "تجهيزات الموقع"). لو الشيت فيه عمود 25 اسمه "بند المقايسة" بياخد منه لكل سطر، وبيتغلب على الاختيار ده. الحسابات التانية بتتسجل من غير بند (اختياري).</div>
@@ -6711,7 +6712,7 @@ function lgiRender(){
   <div id="lgi-progress" style="font-size:13px;margin-bottom:8px"></div>
   <h4 style="margin:6px 0 4px">معاينة (أول ${lgiShow} سطر) <button class="btn btn-ghost btn-sm" onclick="lgiShow+=100;lgiRender()">اعرض 100 زيادة</button></h4>
   <div style="overflow:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr><th ${th}>صف</th><th ${th}>النوع</th><th ${th}>التاريخ</th><th ${th}>مركز التكلفة</th><th ${th}>المورد/المقاول</th><th ${th}>البيان</th><th ${th}>الإجمالي</th><th ${th}>بند المقايسة</th><th ${th}>ملاحظات</th></tr>`+
-  fresh.filter(o=>!lgiFlagOnly||o.payload.needs_review).slice(0,lgiShow).map(o=>{const p=o.payload,c=allCostCenters.find(x=>x.id===(p.cost_center2_id||p.cost_center_id));return `<tr><td ${td}>${o.row}</td><td ${td}>${p.entry_type}</td><td ${td}>${p.entry_date||'بلانك'}</td><td ${td}>${c?escHtml(c.name):'بلانك'}</td><td ${td}>${escHtml(p.vendor_name||'بلانك')}${p.vendor_name&&!p.vendor_id?' ⚠️':''}</td><td ${td}>${escHtml((p.description||'بلانك').slice(0,40))}</td><td ${td}>${fnum(p.total||0)}</td><td ${td} style="font-size:11px">${p.boq_item_id?escHtml((()=>{const it=allBoqItems.find(i=>i.id===p.boq_item_id);return it?boqItemLabel(it):'مربوط';})()):(String(p.account_code||'').startsWith('1202')?'<span style="color:#ef4444">ناقص</span>':'-')}</td><td ${td} style="color:#d97706">${p.needs_review?'⚠️ '+escHtml(p.review_reason):''}</td></tr>`;}).join('')+`</table></div>
+  fresh.filter(o=>!lgiFlagOnly||o.payload.needs_review).slice(0,lgiShow).map(o=>{const p=o.payload,c=allCostCenters.find(x=>x.id===(p.cost_center2_id||p.cost_center_id));return `<tr><td ${td}>${o.row}</td><td ${td}>${p.entry_type}</td><td ${td}>${p.entry_date||'بلانك'}</td><td ${td}>${c?escHtml(c.name):'بلانك'}</td><td ${td}>${escHtml(p.vendor_name||'بلانك')}${p.vendor_name&&!p.vendor_id?' ⚠️':''}</td><td ${td}>${escHtml((p.description||'بلانك').slice(0,40))}</td><td ${td}>${fnum(p.total||0)}</td><td ${td} style="font-size:11px">${p.boq_item_id?escHtml((()=>{const it=allBoqItems.find(i=>i.id===p.boq_item_id);return it?boqItemLabel(it):'مربوط';})()):(String(p.account_code||'').startsWith('1202')&&allProjects.find(x=>String(x.id)===String(p.project_id))?.kind!=='عام'?'<span style="color:#ef4444">ناقص</span>':'-')}</td><td ${td} style="color:#d97706">${p.needs_review?'⚠️ '+escHtml(p.review_reason):''}</td></tr>`;}).join('')+`</table></div>
   <h4 style="margin:14px 0 4px">دفعات اتعملت قبل كده (للتراجع)</h4><div id="lgi-batches"></div>`;
   window.lgiSecKeys=secKeys; window.lgiCcKeys=ccKeys;
   document.getElementById('lgi-body').innerHTML=h;
