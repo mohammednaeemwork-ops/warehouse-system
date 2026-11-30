@@ -730,7 +730,7 @@ tr:hover td{background:#ffffff05;}
               <option value="مورد">الموردين فقط</option>
               <option value="مقاول">المقاولين فقط</option>
             </select>
-            <input type="text" id="vendor-search" placeholder="بحث..." oninput="renderVendorsTable()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:160px">
+            <input type="text" id="vendor-search" placeholder="بحث..." oninput="_deb(renderVendorsTable)" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:160px">
           </div>
         </div>
         <div id="vendors-table"><div class="loading"><div class="spinner"></div></div></div>
@@ -932,7 +932,7 @@ tr:hover td{background:#ffffff05;}
           <select id="ex-new-boq" style="min-width:300px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><option value="">اختر المقايسة...</option></select>
           <button class="btn btn-success" onclick="newExtract()">➕ مستخلص جديد</button>
           <span style="font-size:11px;color:var(--text3)">المقايسة لازم تتسجل الأول من صفحة "المقايسات"</span>
-          <input type="text" id="ex-q" placeholder="🔍 بحث برقم المستخلص أو المقايسة..." oninput="renderExtractList()" style="width:260px;margin-right:auto;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
+          <input type="text" id="ex-q" placeholder="🔍 بحث برقم المستخلص أو المقايسة..." oninput="_deb(renderExtractList)" style="width:260px;margin-right:auto;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
         </div>
       </div>
       <div class="card">
@@ -999,7 +999,7 @@ tr:hover td{background:#ffffff05;}
     <!-- أذون الصرف -->
     <div class="page" id="page-vouchers">
       <div class="page-header"><div><h2>أذون الصرف</h2><p>سداد المستخلصات - كل إذن بيتعمل من مستخلص معتمد، وبيغذّي "ماسبق صرفه" في المستخلص اللي بعده</p></div></div>
-      <div class="card"><div class="card-header"><h3>💸 أذون الصرف</h3><input type="text" id="vc-q" placeholder="🔍 بحث برقم الإذن أو المستفيد..." oninput="renderVoucherList()" style="width:260px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div><div id="vc-list"><div class="loading"><div class="spinner"></div></div></div></div>
+      <div class="card"><div class="card-header"><h3>💸 أذون الصرف</h3><input type="text" id="vc-q" placeholder="🔍 بحث برقم الإذن أو المستفيد..." oninput="_deb(renderVoucherList)" style="width:260px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div><div id="vc-list"><div class="loading"><div class="spinner"></div></div></div></div>
     </div>
     <div class="page" id="page-extract-voucher"><div id="vc-root"></div></div>
 
@@ -7251,10 +7251,10 @@ function showPage(name){
   if(name==='price-quotes') setTimeout(initPQBulk,50);
   if(name==='bulk-movement'&&canPrice()) loadPendingPricingList();
   if(name==='perms') loadPermsScreen();
-  if(name==='inventory') loadInventory();
+  if(name==='inventory'){ if(!_fresh('inv',30000)) loadInventory(); }
   if(name==='analytics') loadAnalytics();
   if(name==='coa'||(name==='coa-statement'&&!allCOA.length)) loadCOA();
-  if(name==='ledger') loadLedger();
+  if(name==='ledger'){ if(!_fresh('ledger',30000)) loadLedger(); }
   if(name==='coding-report') codingReportLoad();
   if(name==='extracts'||name==='boqs'||name==='vouchers'||name==='cost-reports') loadExtractsData();
   if(name==='dashboard') loadDashboard();
@@ -8859,21 +8859,25 @@ async function loadBoqAlertCard(){
   const box=document.getElementById('dp-boq-alert'); if(!box) return;
   try{
     if(typeof can==='function'&&!can('ledger_general','view')&&CP?.role!=='مدير'){ box.innerHTML=''; return; }
-    const r=await pagedQuery(()=>sb.from('cost_ledger').select('id,project_id,entry_date,entry_type,account_code,account_name,total,description,entry_number,doc_number,vendor_name').like('account_code','1202%').is('boq_item_id',null));
+    const cq=await sb.from('cost_ledger').select('id',{count:'exact',head:true}).like('account_code','1202%').is('boq_item_id',null);
+    if(cq.error){ box.innerHTML=''; return; }
+    const cnt=cq.count||0; window._boqAlertCount=cnt;
+    if(!cnt){ window._boqAlertRows=[]; box.innerHTML='<div class="card" style="margin-bottom:14px;border-color:#10b98160"><div class="card-body" style="padding:10px 16px;color:#10b981;font-weight:700">✅ كل قيود أعمال تحت التنفيذ (1202) مربوطة ببند مقايسة</div></div>'; return; }
+    const r=await sb.from('cost_ledger').select('id,project_id,entry_date,entry_type,account_code,account_name,total,description,entry_number,doc_number,vendor_name').like('account_code','1202%').is('boq_item_id',null).order('entry_date',{ascending:false}).limit(200);
     if(r.error){ box.innerHTML=''; return; }
-    const rows=window._boqAlertRows=(r.data||r).slice().sort((x,y)=>String(y.entry_date||'').localeCompare(String(x.entry_date||'')));
-    if(!rows.length){ box.innerHTML='<div class="card" style="margin-bottom:14px;border-color:#10b98160"><div class="card-body" style="padding:10px 16px;color:#10b981;font-weight:700">✅ كل قيود أعمال تحت التنفيذ (1202) مربوطة ببند مقايسة</div></div>'; return; }
+    const rows=window._boqAlertRows=(r.data||[]);
     const pn=id=>allProjects.find(p=>p.id===id)?.name||'بدون مشروع';
     const by={}; rows.forEach(x=>{const k=pn(x.project_id); by[k]=(by[k]||0)+1;});
-    const sum=Object.keys(by).map(k=>escHtml(k)+': <b>'+by[k]+'</b>').join(' &nbsp;|&nbsp; ');
-    let h='<div class="card" style="margin-bottom:14px;border-color:#ef444480"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="color:#ef4444">⚠️ قيود تحتاج ربط ببند مقايسة ('+rows.length+')</h3><span><button class="btn btn-accent btn-sm" onclick="exportBoqAlert()">📥 تصدير Excel</button> <button class="btn btn-ghost btn-sm" onclick="loadBoqAlertCard()">تحديث</button></span></div><div class="card-body"><div style="font-size:13px;margin-bottom:8px">قيود على حسابات أعمال تحت التنفيذ (1202) من غير بند: '+sum+'</div><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>المشروع</th><th>الحساب</th><th>القيمة</th><th>البيان</th><th></th></tr></thead><tbody>';
+    const sum=Object.keys(by).map(k=>escHtml(k)+': <b>'+by[k]+'</b>').join(' &nbsp;|&nbsp; ')+(cnt>rows.length?' (من أحدث '+rows.length+')':'');
+    let h='<div class="card" style="margin-bottom:14px;border-color:#ef444480"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="color:#ef4444">⚠️ قيود تحتاج ربط ببند مقايسة ('+cnt+')</h3><span><button class="btn btn-accent btn-sm" onclick="exportBoqAlert()">📥 تصدير Excel</button> <button class="btn btn-ghost btn-sm" onclick="loadBoqAlertCard()">تحديث</button></span></div><div class="card-body"><div style="font-size:13px;margin-bottom:8px">قيود على حسابات أعمال تحت التنفيذ (1202) من غير بند: '+sum+'</div><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>المشروع</th><th>الحساب</th><th>القيمة</th><th>البيان</th><th></th></tr></thead><tbody>';
     rows.slice(0,200).forEach(x=>{ h+='<tr><td>'+escHtml(x.entry_date||'-')+'</td><td>'+escHtml(x.entry_type||'')+'</td><td>'+escHtml(pn(x.project_id))+'</td><td style="font-size:12px">'+escHtml((x.account_code||'')+' '+(x.account_name||''))+'</td><td>'+(x.total!=null?REP_NUM(Math.round(+x.total)):'-')+'</td><td style="font-size:12px">'+escHtml((x.description||'').slice(0,60))+'</td><td><button class="btn btn-accent btn-sm" onclick="linkBoqFromAlert('+x.id+')">ربط</button></td></tr>'; });
-    h+='</tbody></table></div>'+(rows.length>200?'<div style="font-size:12px;margin-top:6px">ظاهر أول 200 قيد، اربطهم وحدّث الباقي.</div>':'')+'</div></div>';
+    h+='</tbody></table></div>'+(cnt>200?'<div style="font-size:12px;margin-top:6px">ظاهر أحدث 200 قيد من '+cnt+'، اربطهم وحدّث الباقي (التصدير بيطلّع الكل).</div>':'')+'</div></div>';
     box.innerHTML=h;
   }catch(e){ console.warn(e); box.innerHTML=''; }
 }
-function exportBoqAlert(){
-  const R=window._boqAlertRows||[]; if(!R.length){toast('مفيش قيود','info');return;}
+async function exportBoqAlert(){
+  const rr=await pagedQuery(()=>sb.from('cost_ledger').select('id,project_id,entry_date,entry_type,account_code,account_name,total,description,entry_number,doc_number,vendor_name').like('account_code','1202%').is('boq_item_id',null));
+  const R=(rr&&!rr.error)?(rr.data||rr):(window._boqAlertRows||[]); if(!R.length){toast('مفيش قيود','info');return;}
   const pn=id=>allProjects.find(p=>p.id===id)?.name||'بدون مشروع';
   const aoa=[['رقم القيد (ID)','التاريخ','رقم القيد/الإذن','رقم المستند','النوع','المشروع','كود الحساب','اسم الحساب','القيمة','المورد','البيان']].concat(R.map(x=>[x.id,x.entry_date||'',x.entry_number||'',x.doc_number||'',x.entry_type||'',pn(x.project_id),x.account_code||'',x.account_name||'',x.total!=null?+x.total:'',x.vendor_name||'',x.description||'']));
   const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'قيود تحتاج ربط');
@@ -8886,6 +8890,16 @@ async function linkBoqFromAlert(id){
   }catch(e){ toast('تعذر فتح القيد: '+(e&&e.message||e),'error'); }
 }
 (function(){ const _ld50=loadDashboard; loadDashboard=async function(){ const r=await _ld50.apply(this,arguments); loadBoqAlertCard(); return r; }; })();
+
+// v53: performance helpers
+const _debT={}; function _deb(fn,ms){ clearTimeout(_debT[fn.name]); _debT[fn.name]=setTimeout(fn,ms||180); }
+const _stamp={}; function _fresh(k,ms){ return _stamp[k]&&(Date.now()-_stamp[k]<ms); }
+(function(){
+  const _ll=loadLedger; loadLedger=async function(){ const r=await _ll.apply(this,arguments); _stamp.ledger=Date.now(); return r; };
+  const _li=loadInventory; loadInventory=async function(){ const r=await _li.apply(this,arguments); _stamp.inv=Date.now(); return r; };
+  // the heavy dashboard (ledger, balances, all movements) loads only while the dashboard page is open; opening it always reloads
+  const _ld=loadDashboard; loadDashboard=async function(){ const pg=document.getElementById('page-dashboard'); if(!pg||!pg.classList.contains('active')) return; return _ld.apply(this,arguments); };
+})();
 </script>
 </body>
 </html>
