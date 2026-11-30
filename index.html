@@ -7461,7 +7461,7 @@ async function quickLink(kind,id){
   if(!cfg) return;
   const row=cfg.list().find(x=>x.id===id);
   const cur=(row&&row[cfg.f])||'';
-  const v=prompt('🔗 الصق لينك الدرايف (سيبه فاضي لمسح اللينك):',cur);
+  const v=await askText('🔗 الصق لينك الدرايف (سيبه فاضي لمسح اللينك):','');
   if(v===null) return;
   const url=v.trim();
   if(url&&!/^https?:\/\//i.test(url)){toast('اللينك لازم يبدأ بـ http','error');return;}
@@ -7472,7 +7472,7 @@ async function quickLink(kind,id){
 }
 // Attach doc URL
 async function attachDocUrl(id,type){
-  const url=prompt('📎 الصق رابط المستند من Google Drive:');
+  const url=await askText('📎 الصق رابط المستند من Google Drive:','');
   if(!url||!url.startsWith('http')){toast('رابط غير صحيح','error');return;}
   const table=type==='mov'?'movements':'purchase_orders';
   const {error}=await sb.from(table).update({doc_url:url}).eq('id',id);
@@ -8656,6 +8656,19 @@ downloadBulkTemplate=function(){
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'template'); XLSX.writeFile(wb,'template_'+type+'.xlsx'); toast('تم تحميل الـ Template ✅','success');
 };
 
+
+// in-page text box (window.prompt does not work inside the desktop app)
+function askText(msg,hint){
+  return new Promise(res=>{
+    const bx=document.createElement('div'); bx.style.cssText='position:fixed;inset:0;z-index:100000;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
+    bx.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:420px;width:100%;padding:18px"><div style="margin-bottom:10px;font-weight:700;white-space:pre-line"></div>'+(hint?'<div style="margin-bottom:8px;font-family:monospace;color:#f59e0b;font-size:15px" id="ask-hint"></div>':'')+'<input type="text" id="ask-in" style="width:100%;padding:10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:15px"><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-danger" id="ask-ok">تأكيد</button><button class="btn btn-ghost" id="ask-no">إلغاء</button></div></div>';
+    bx.firstChild.firstChild.textContent=msg; if(hint) bx.querySelector('#ask-hint').textContent=hint;
+    document.body.appendChild(bx); const inp=bx.querySelector('#ask-in'); inp.focus();
+    const done=v=>{bx.remove();res(v);};
+    bx.querySelector('#ask-ok').onclick=()=>done(inp.value); bx.querySelector('#ask-no').onclick=()=>done(null);
+    inp.onkeydown=e=>{if(e.key==='Enter')done(inp.value);if(e.key==='Escape')done(null);};
+  });
+}
 // ===== v42: delete a whole document / entry by its number (admin only) =====
 function isAdminUser(){ return CP?.role==='مدير'; }
 function docRowsFilter(rows,type){
@@ -8694,7 +8707,7 @@ async function deleteWarehouseDoc(docNum,type){
   const itemsN=new Set(rows.map(m=>m.item_id)).size;
   const projN=[...new Set(rows.map(m=>(allProjects.find(p=>p.id===m.project_id)||{}).name||'-'))].join('، ');
   if(!confirm(`هتمسح الإذن رقم "${docNum}" (${kind}) كله:\n• ${rows.length} حركة، ${itemsN} صنف، إجمالي كميات ${totalQty}\n• المخزن/المشروع: ${projN}\nالرصيد وتكلفة الـ FIFO هيتعدّلوا. مش هينفع يترجع.\nتكمّل؟`)) return;
-  const typed=prompt('للتأكيد اكتب رقم الإذن بالظبط:\n'+docNum);
+  const typed=await askText('للتأكيد اكتب رقم الإذن بالظبط:',docNum);
   if(typed===null) return;
   if(String(typed).trim()!==docNum){toast('الرقم مش مطابق، ما اتمسحش حاجة','error');return;}
   // 1) remove cost layers of the received rows
@@ -8729,16 +8742,16 @@ function delDocFromBulk(){ deleteWarehouseDoc(document.getElementById('bulk-doc'
 async function deleteEntryByNumber(kind){
   if(!isAdminUser()){toast('حذف القيد كله للمدير فقط','error');return;}
   const cfg={ledger:{t:'cost_ledger',amt:'total',reload:()=>loadLedger(),name:'دفتر التكاليف'},custody:{t:'custody_transactions',amt:'amount',reload:()=>loadCustody(),name:'العهد'},xp:{t:'expense_transactions',amt:'amount',reload:()=>loadExpenses(),name:'المصروفات'}}[kind];
-  const num=prompt('اكتب رقم القيد المراد مسحه كله ('+cfg.name+'):'); if(num===null) return;
+  const num=await askText('اكتب رقم القيد المراد مسحه كله ('+cfg.name+'):',''); if(num===null) return;
   const en=String(num).trim(); if(!en){toast('اكتب رقم القيد','error');return;}
   let rows=[]; for(let from=0;;from+=1000){ const {data,error}=await sb.from(cfg.t).select('*').eq('entry_number',en).range(from,from+999); if(error){toast('تعذّر القراءة: '+error.message,'error');return;} rows=rows.concat(data||[]); if(!data||data.length<1000) break; }
   if(!rows.length){toast('مفيش قيد بالرقم ده','error');return;}
   const dateOf=r=>String(r.entry_date||r.created_at||'').slice(0,4)||'بدون تاريخ';
   const years=[...new Set(rows.map(dateOf))];
-  if(years.length>1){ const y=prompt('الرقم ده موجود في أكتر من سنة ('+years.join('، ')+'). اكتب السنة اللي عايز تمسح قيدها:'); if(y===null) return; rows=rows.filter(r=>dateOf(r)===String(y).trim()); if(!rows.length){toast('مفيش قيد في السنة دي','error');return;} }
+  if(years.length>1){ const y=await askText('الرقم ده موجود في أكتر من سنة ('+years.join('، ')+'). اكتب السنة اللي عايز تمسح قيدها:',''); if(y===null) return; rows=rows.filter(r=>dateOf(r)===String(y).trim()); if(!rows.length){toast('مفيش قيد في السنة دي','error');return;} }
   const total=rows.reduce((s,r)=>s+(+r[cfg.amt]||0),0);
   if(!confirm(`هتمسح القيد رقم "${en}" كله (${cfg.name}): ${rows.length} سطر، إجمالي ${total.toLocaleString('ar-EG')}.\nمش هينفع يترجع. تكمّل؟`)) return;
-  const typed=prompt('للتأكيد اكتب رقم القيد بالظبط:\n'+en); if(typed===null) return;
+  const typed=await askText('للتأكيد اكتب رقم القيد بالظبط:',en); if(typed===null) return;
   if(String(typed).trim()!==en){toast('الرقم مش مطابق، ما اتمسحش حاجة','error');return;}
   const ids=rows.map(r=>r.id);
   for(let i=0;i<ids.length;i+=200){ const {error}=await sb.from(cfg.t).delete().in('id',ids.slice(i,i+200)); if(error){toast('خطأ في الحذف: '+error.message+' (اتمسح '+i+' من '+ids.length+')','error'); await cfg.reload(); return;} }
