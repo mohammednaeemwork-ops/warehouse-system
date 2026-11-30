@@ -397,6 +397,7 @@ tr:hover td{background:#ffffff05;}
           <button onclick="loadDashboard()">🔄 تحديث</button>
         </div>
       </div>
+      <div id="dp-boq-alert"></div>
       <div id="dp-root"><div class="loading"><div class="spinner"></div></div></div>
       <div class="dp-sec">📦 المخزن: متابعة وتنبيهات</div>
       <div style="display:none">
@@ -1116,7 +1117,7 @@ tr:hover td{background:#ffffff05;}
         <div class="form-group"><label>مركز التكلفة</label><select id="lg-cc"></select></div>
       </div>
       <div class="form-row">
-        <div class="form-group" style="flex:1 1 100%"><label>بند المقايسة * (إلزامي للمصروف والاستحقاق والأصل لو فيه مشروع)</label><select id="lg-boq"></select></div>
+        <div class="form-group" style="flex:1 1 100%"><label id="lg-boq-label">بند المقايسة (اختياري)</label><select id="lg-boq"></select></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>مركز التكلفة 2</label><select id="lg-cc2"></select></div>
@@ -6424,11 +6425,21 @@ function boqOptions(pid,cur,emptyText){
   return '<option value="">'+(emptyText||'اختر البند...')+'</option>'+its.map(i=>`<option value="${i.id}"${String(i.id)===String(cur)?' selected':''}>${escHtml(boqItemLabel(i))}</option>`).join('');
 }
 function siteItemId(pid){ const it=masterItemsOf(pid).find(i=>String(i.description).trim()===SITE_ITEM); return it?it.id:null; }
+function lgBoqReq(){
+  const lab=document.getElementById('lg-boq-label'); if(!lab) return;
+  const v=(document.getElementById('lg-account')||{}).value||'';
+  const m=/^(\S+)\s+-/.exec(v); const req=!!(m&&m[1].startsWith('1202'));
+  lab.textContent=req?'بند المقايسة * (إلزامي: الحساب من أعمال تحت التنفيذ)':'بند المقايسة (اختياري)';
+  lab.style.color=req?'#ef4444':'';
+}
+document.addEventListener('input',e=>{ if(e.target&&e.target.id==='lg-account') lgBoqReq(); });
+document.addEventListener('change',e=>{ if(e.target&&e.target.id==='lg-account') lgBoqReq(); });
 function lgBoqFill(cur){
   const sel=document.getElementById('lg-boq'); if(!sel) return;
   const pid=document.getElementById('lg-project').value;
   const keep=(cur!==undefined&&cur!==null)?cur:sel.value;
-  sel.innerHTML=pid?boqOptions(pid,keep,masterItemsOf(pid).length?'اختر البند...':'مفيش مقايسة رئيسية للمشروع (اضغط زرار التجهيز في المقايسات)'):'<option value="">اختر المشروع الأول</option>';
+  sel.innerHTML=pid?boqOptions(pid,keep,masterItemsOf(pid).length?'اختياري...':'مفيش مقايسة رئيسية للمشروع (اضغط زرار التجهيز في المقايسات)'):'<option value="">اختر المشروع الأول (اختياري)</option>';
+  lgBoqReq();
 }
 async function openLedgerModal(id=null){
   if(!allCOA.length) await loadCOA();
@@ -6465,7 +6476,7 @@ async function saveLedger(){
   if(total==null&&(amount!=null||vat!=null))total=(amount||0)+(vat||0);
   if(total==null){toast('اكتب القيمة أو الإجمالي','error');return;}
   {const _ty=g('lg-type'),_pj=intv('lg-project'),_bq=intv('lg-boq');
-   if(_pj&&['مصروف','استحقاق','أصل'].includes(_ty)&&!_bq){toast('اختار بند المقايسة (لو لسه مفيش مقايسة اختار "تجهيزات الموقع")','error');return;}}
+   if(String(code||'').startsWith('1202')){ if(!_pj){toast('الحساب ده من أعمال تحت التنفيذ (1202): اختار المشروع وبند المقايسة','error');return;} if(!_bq){toast('الحساب ده من أعمال تحت التنفيذ (1202): بند المقايسة إلزامي (لو لسه مفيش مقايسة اختار "تجهيزات الموقع")','error');return;} }}
   const payload={boq_item_id:intv('lg-boq'),entry_type:g('lg-type'),entry_date:g('lg-date')||null,project_id:intv('lg-project'),cost_center_id:intv('lg-cc'),cost_center2_id:intv('lg-cc2'),
     account_code:code,account_name:name,vendor_id:intv('lg-vendor'),holder_name:(g('lg-type')==='عهدة'?lgHolderVal():null),holder_code:(g('lg-type')==='عهدة'?((lgCust||[]).find(c=>c.name===lgHolderVal())||{}).code||null:null),entry_number:g('lg-entry')||null,doc_number:g('lg-doc')||null,
     description:g('lg-desc')||null,work_item:g('lg-work')||null,unit:g('lg-unit')||null,qty:num('lg-qty'),unit_price:num('lg-price'),pct:num('lg-pct'),
@@ -6620,8 +6631,10 @@ function lgiBuild(batch){
     let en=lgiTxt(r[17]); if(/^\d{4}-\d{2}-\d{2}/.test(en)||r[17] instanceof Date){ why.push('رقم القيد تالف ('+(r[17] instanceof Date?'تاريخ':en)+')'); en=''; }
     const inv=lgiDate(r[19]); if(inv.bad) why.push('تاريخ المستند غير صالح');
     const hKey=lgiHolderKey(sec); const holder=type==='عهدة'?(lgiHolderFor(hKey)||null):null; if(type==='عهدة'&&hKey&&!holder){ why.push('صاحب العهدة غير موجود في الشجرة'); raw.push('صاحب العهدة بالشيت: '+hKey); }
-    const _sid=cc.project_id?siteItemId(cc.project_id):null;
-    if(cc.project_id&&['مصروف','استحقاق','أصل'].includes(type)&&!_sid) why.push('مفيش بند "تجهيزات الموقع" للمشروع (جهّزه من المقايسات)');
+    const _is1202=!!(acc&&String(acc.account_code).startsWith('1202'));
+    const _sid=(_is1202&&cc.project_id)?siteItemId(cc.project_id):null;
+    if(_is1202&&!cc.project_id) why.push('حساب 1202 لازم يتحدد له مشروع عشان بند المقايسة');
+    else if(_is1202&&!_sid) why.push('مفيش بند "تجهيزات الموقع" للمشروع (جهّزه من المقايسات)');
     out.push({row,payload:{boq_item_id:_sid,entry_type:type,entry_date:d.v,project_id:cc.project_id||null,cost_center_id:cc.cost_center_id||null,cost_center2_id:cc.cost_center2_id||null,section_raw:sec||null,
       account_code:acc?acc.account_code:null,account_name:acc?acc.account_name:null,work_item:lgiTxt(r[6])||null,vendor_id:vendor?vendor.id:null,vendor_name:vname||null,holder_name:holder,holder_code:holder?((lgCust||[]).find(c=>c.name===holder)||{}).code||null:null,
       entry_number:en||null,doc_number:lgiTxt(r[8])||null,description:lgiTxt(r[9])||null,unit:lgiTxt(r[10])||null,qty,unit_price:price,pct,amount,vat,total,
@@ -8810,6 +8823,39 @@ renderMovTable=function(){
 (function(){ const b=document.querySelector('#page-bulk-movement button[onclick*="excel-import"]'); if(b&&!document.getElementById('imp-note')){ const n=document.createElement('div'); n.id='imp-note'; n.style.cssText='font-size:11px;color:var(--text3);margin-top:4px;max-width:320px'; n.textContent='الاستيراد: كل رقم إذن بيتسجل لوحده، والمورد من عمود "المورد" في الملف. التسجيل العادي (يدوي) زي ما هو، المورد فوق.'; b.parentNode.appendChild(n); } })();
 
 (function(){const b=document.getElementById('bulk-edit-banner'); if(b&&!(typeof editDocMode!=='undefined'&&editDocMode)) b.style.display='none';})();
+
+// v50: بطاقة "قيود تحتاج ربط ببند" في لوحة التحكم (حسابات 1202 من غير بند مقايسة)
+async function loadBoqAlertCard(){
+  const box=document.getElementById('dp-boq-alert'); if(!box) return;
+  try{
+    if(typeof can==='function'&&!can('ledger_general','view')&&CP?.role!=='مدير'){ box.innerHTML=''; return; }
+    const r=await pagedQuery(()=>sb.from('cost_ledger').select('id,project_id,entry_date,entry_type,account_code,account_name,total,description,entry_number,doc_number,vendor_name').like('account_code','1202%').is('boq_item_id',null));
+    if(r.error){ box.innerHTML=''; return; }
+    const rows=window._boqAlertRows=(r.data||r).slice().sort((x,y)=>String(y.entry_date||'').localeCompare(String(x.entry_date||'')));
+    if(!rows.length){ box.innerHTML='<div class="card" style="margin-bottom:14px;border-color:#10b98160"><div class="card-body" style="padding:10px 16px;color:#10b981;font-weight:700">✅ كل قيود أعمال تحت التنفيذ (1202) مربوطة ببند مقايسة</div></div>'; return; }
+    const pn=id=>allProjects.find(p=>p.id===id)?.name||'بدون مشروع';
+    const by={}; rows.forEach(x=>{const k=pn(x.project_id); by[k]=(by[k]||0)+1;});
+    const sum=Object.keys(by).map(k=>escHtml(k)+': <b>'+by[k]+'</b>').join(' &nbsp;|&nbsp; ');
+    let h='<div class="card" style="margin-bottom:14px;border-color:#ef444480"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="color:#ef4444">⚠️ قيود تحتاج ربط ببند مقايسة ('+rows.length+')</h3><span><button class="btn btn-accent btn-sm" onclick="exportBoqAlert()">📥 تصدير Excel</button> <button class="btn btn-ghost btn-sm" onclick="loadBoqAlertCard()">تحديث</button></span></div><div class="card-body"><div style="font-size:13px;margin-bottom:8px">قيود على حسابات أعمال تحت التنفيذ (1202) من غير بند: '+sum+'</div><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>المشروع</th><th>الحساب</th><th>القيمة</th><th>البيان</th><th></th></tr></thead><tbody>';
+    rows.slice(0,200).forEach(x=>{ h+='<tr><td>'+escHtml(x.entry_date||'-')+'</td><td>'+escHtml(x.entry_type||'')+'</td><td>'+escHtml(pn(x.project_id))+'</td><td style="font-size:12px">'+escHtml((x.account_code||'')+' '+(x.account_name||''))+'</td><td>'+(x.total!=null?REP_NUM(Math.round(+x.total)):'-')+'</td><td style="font-size:12px">'+escHtml((x.description||'').slice(0,60))+'</td><td><button class="btn btn-accent btn-sm" onclick="linkBoqFromAlert('+x.id+')">ربط</button></td></tr>'; });
+    h+='</tbody></table></div>'+(rows.length>200?'<div style="font-size:12px;margin-top:6px">ظاهر أول 200 قيد، اربطهم وحدّث الباقي.</div>':'')+'</div></div>';
+    box.innerHTML=h;
+  }catch(e){ console.warn(e); box.innerHTML=''; }
+}
+function exportBoqAlert(){
+  const R=window._boqAlertRows||[]; if(!R.length){toast('مفيش قيود','info');return;}
+  const pn=id=>allProjects.find(p=>p.id===id)?.name||'بدون مشروع';
+  const aoa=[['رقم القيد (ID)','التاريخ','رقم القيد/الإذن','رقم المستند','النوع','المشروع','كود الحساب','اسم الحساب','القيمة','المورد','البيان']].concat(R.map(x=>[x.id,x.entry_date||'',x.entry_number||'',x.doc_number||'',x.entry_type||'',pn(x.project_id),x.account_code||'',x.account_name||'',x.total!=null?+x.total:'',x.vendor_name||'',x.description||'']));
+  const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'قيود تحتاج ربط');
+  XLSX.writeFile(wb,'قيود-تحتاج-ربط-ببند.xlsx');
+}
+async function linkBoqFromAlert(id){
+  try{
+    if(!allLedger.some(x=>x.id===id)) await loadLedger();
+    await openLedgerModal(id);
+  }catch(e){ toast('تعذر فتح القيد: '+(e&&e.message||e),'error'); }
+}
+(function(){ const _ld50=loadDashboard; loadDashboard=async function(){ const r=await _ld50.apply(this,arguments); loadBoqAlertCard(); return r; }; })();
 </script>
 </body>
 </html>
