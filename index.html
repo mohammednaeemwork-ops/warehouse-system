@@ -8522,7 +8522,7 @@ const _showPage40=showPage;
 showPage=function(name){ const r=_showPage40.apply(this,arguments); if(name==='general-cc') renderStructure(); return r; };
 
 
-// ===== v41: receipts Excel upload = one separate receipt per document number =====
+// ===== v42: warehouse Excel upload = one separate document per document number (all types) =====
 function xlDateISO(v){
   if(v===null||v===undefined||v==='') return '';
   if(v instanceof Date&&!isNaN(v)) return v.getFullYear()+'-'+String(v.getMonth()+1).padStart(2,'0')+'-'+String(v.getDate()).padStart(2,'0');
@@ -8530,80 +8530,245 @@ function xlDateISO(v){
   const t=String(v).trim(); const d=new Date(t); if(!isNaN(d)) return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   return '';
 }
-let recImport=null;
+
+let recImport=null, recImportType='وارد';
 const _importXl41=importFromExcel;
+const _norm=x=>normAr(String(x==null?'':x));
+function findCC1(txt,pid){ const n=_norm(txt); if(!n) return null; return allCostCenters.find(c=>(c.level||1)===1&&(!pid||String(c.project_id)===String(pid))&&(_norm(c.name)===n||(c.code&&_norm(c.code)===n)))||null; }
+function findCC2(txt,cc1){ const n=_norm(txt); if(!n||!cc1) return null; return allCostCenters.find(c=>(c.level||1)===2&&String(c.parent_id)===String(cc1.id)&&(_norm(c.name)===n||(c.code&&_norm(c.code)===n)))||null; }
+function findVend(txt){ const n=_norm(txt); if(!n) return null; return allVendors.find(v=>_norm(v.name)===n||(v.code&&_norm(v.code)===n))||null; }
 importFromExcel=function(e){
   const type=document.getElementById('bulk-type').value;
-  if(type!=='وارد'||(typeof editDocMode!=='undefined'&&editDocMode)) return _importXl41.apply(this,arguments);
+  if(typeof editDocMode!=='undefined'&&editDocMode) return _importXl41.apply(this,arguments);
   const file=e.target.files[0]; if(!file) return;
+  const isIn=type==='وارد', isTrans=type==='تحويل';
   const reader=new FileReader();
   reader.onload=async ev=>{
     try{
+      await ensureBoqData();
       const wb=XLSX.read(ev.target.result,{type:'array',cellDates:true});
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
-      const sh=whNoPrice()?-1:0, groups=[]; let cur=null, lastDoc='', lastProj='', lastDate='';
+      const sh=whNoPrice()?-1:0, groups=[]; let lastDoc='', lastProj='', lastDate='';
+      const o=isTrans?-1:0; // transfer has no project column
       rows.slice(1).forEach((r,idx)=>{
         if(!r.some(c=>String(c).trim()!=='')) return;
-        const code=String(r[3]||'').trim(), name=String(r[4]||'').trim();
+        const code=String(r[3+o]||'').trim(), name=String(r[4+o]||'').trim();
         if(!code&&!name) return;
         let doc=String(r[1]||'').trim(); if(!doc) doc=lastDoc; lastDoc=doc;
-        const proj=String(r[2]||'').trim()||lastProj; if(String(r[2]||'').trim()) lastProj=proj;
+        let proj='';
+        if(!isTrans){ proj=String(r[2]||'').trim()||lastProj; if(String(r[2]||'').trim()) lastProj=proj; }
         const date=xlDateISO(r[0])||lastDate; if(xlDateISO(r[0])) lastDate=date;
-        let g=groups.find(x=>x.doc===doc&&x.doc!==''); if(!g||(doc==='')){ g={doc,proj,date,sup:'',rows:[],bad:0,line:idx+2}; groups.push(g); }
-        if(!g.sup) g.sup=String(r[8+sh]||'').trim();
-        const item=allItems.find(x=>x.code===code||x.name===name);
-        if(!item) g.bad++;
-        g.rows.push({item_id:item?.id||'',item_name:item?.name||name,item_code:item?.code||code,qty:r[5]||'',unit:r[7+sh]||item?.unit||'',
-          price:whNoPrice()?'':(r[6]||''),supplier:r[8+sh]||'',max_qty:r[9+sh]||'',notes:r[10+sh]||''});
+        let g=doc?groups.find(x=>x.doc===doc):null; if(!g){ g={doc,proj,date,sup:'',rows:[],bad:[],errs:[]}; groups.push(g); }
+        const line=idx+2;
+        const item=allItems.find(x=>(code&&x.code===code)||(name&&x.name===name));
+        const row={item_id:item?.id||'',item_name:item?.name||name,item_code:item?.code||code,qty:r[5+o]||'',unit:item?.unit||'',_line:line};
+        if(!item){ g.bad.push(line); if(!isIn){ g.errs.push('سطر '+line+': الصنف مش موجود'); } }
+        if(isIn){
+          row.price=whNoPrice()?'':(r[6]||''); row.unit=r[7+sh]||item?.unit||''; row.supplier=r[8+sh]||''; row.max_qty=r[9+sh]||''; row.notes=r[10+sh]||'';
+          if(!g.sup) g.sup=String(row.supplier||'').trim();
+        } else if(isTrans){
+          const f=allProjects.find(p=>_norm(p.name)===_norm(r[5])||(p.code&&_norm(p.code)===_norm(r[5])));
+          const t=allProjects.find(p=>_norm(p.name)===_norm(r[6])||(p.code&&_norm(p.code)===_norm(r[6])));
+          row.from_project_id=f?.id||''; row.to_project_id=t?.id||''; row.notes=r[7]||'';
+          if(!f) g.errs.push('سطر '+line+': المخزن المصدر "'+(r[5]||'فاضي')+'" مش موجود');
+          if(!t) g.errs.push('سطر '+line+': المخزن المستقبل "'+(r[6]||'فاضي')+'" مش موجود');
+        } else { // صادر / مرتجع
+          const v=findVend(r[6]); row.vendor_id=v?.id||''; row.supplier=v?.name||''; if(!v) g.errs.push('سطر '+line+': المقاول "'+(r[6]||'فاضي')+'" مش موجود');
+          row._cc1txt=r[7]; row._cc2txt=r[8]; row.notes=r[9]||''; row._boqtxt=r[10];
+        }
+        g.rows.push(row);
       });
       if(!groups.length){toast('الملف فاضي أو الأعمدة مش زي الـ Template','error'); return;}
       const docs=groups.map(g=>g.doc).filter(Boolean);
       let existing=new Set();
-      if(docs.length){ const {data}=await sb.from(MOV_READ).select('doc_number').in('doc_number',docs).limit(5000); (data||[]).forEach(m=>existing.add(m.doc_number)); }
+      if(docs.length){ let q=sb.from(MOV_READ).select('doc_number,type,move_kind').in('doc_number',docs).limit(5000); const {data}=await q;
+        (data||[]).forEach(m=>{ const same=isTrans?(m.move_kind==='تحويل'):(m.type===type&&m.move_kind!=='تحويل'); if(same) existing.add(m.doc_number); }); }
       groups.forEach(g=>{
-        g.errs=[];
-        g.project=allProjects.find(p=>normAr(p.name)===normAr(g.proj)||(p.code&&normAr(p.code)===normAr(g.proj)))||(g.proj?null:allProjects.find(p=>String(p.id)===String(document.getElementById('bulk-project').value)));
-        if(!g.project) g.errs.push('المشروع "'+(g.proj||'فاضي')+'" مش موجود');
-        g.vendor=allVendors.find(v=>g.sup&&(normAr(v.name)===normAr(g.sup)||(v.code&&normAr(v.code)===normAr(g.sup))));
-        if(!g.vendor) g.errs.push('المورد "'+(g.sup||'فاضي')+'" مش موجود في الموردين');
+        if(!isTrans){
+          g.project=allProjects.find(p=>_norm(p.name)===_norm(g.proj)||(p.code&&_norm(p.code)===_norm(g.proj)))||(g.proj?null:allProjects.find(p=>String(p.id)===String(document.getElementById('bulk-project').value)));
+          if(!g.project) g.errs.unshift('المشروع "'+(g.proj||'فاضي')+'" مش موجود');
+        }
+        if(isIn){
+          g.vendor=findVend(g.sup);
+          if(!g.vendor) g.errs.push('المورد "'+(g.sup||'فاضي')+'" مش موجود في الموردين والمقاولين');
+        } else if(!isTrans){
+          g.rows.forEach(r=>{
+            const c1=findCC1(r._cc1txt,g.project?.id); const c2=findCC2(r._cc2txt,c1);
+            if(!c1) g.errs.push('سطر '+r._line+': مركز التكلفة 1 "'+(r._cc1txt||'فاضي')+'" مش موجود في المشروع');
+            r.cost_center_id=c1?.id||''; r.cost_center2_id=c2?.id||'';
+            if(c1&&String(r._cc2txt||'').trim()&&!c2) g.errs.push('سطر '+r._line+': مركز التكلفة 2 "'+r._cc2txt+'" مش موجود تحت '+c1.name);
+            const ccE=c2||c1; const bp=ccE?ccProject(ccE.id):null;
+            if(bp){
+              const mi=masterItemsOf(bp); const m=resolveMasterItem(r._boqtxt,mi);
+              if(m) r.boq_item_id=m.id; else g.errs.push('سطر '+r._line+': بند المقايسة "'+(r._boqtxt||'فاضي')+'" مش موجود في مقايسة المشروع (العمود الأخير في الملف)');
+            }
+          });
+        }
         if(g.doc&&existing.has(g.doc)) g.errs.push('رقم الإذن مسجل قبل كده');
         if(!g.rows.some(r=>r.item_id&&parseFloat(r.qty)>0)) g.errs.push('مفيش صنف صالح');
+        g.errs=g.errs.slice(0,6);
       });
-      recImport=groups; showRecImportPreview();
+      recImport=groups; recImportType=type; showRecImportPreview();
     }catch(err){ toast('خطأ في قراءة الملف: '+(err.message||err),'error'); }
   };
   reader.readAsArrayBuffer(file); e.target.value='';
 };
 function showRecImportPreview(){
   let box=document.getElementById('rec-import-box'); if(box) box.remove();
-  const G=recImport, ok=G.filter(g=>!g.errs.length).length;
+  const G=recImport, ok=G.filter(g=>!g.errs.length).length, T=recImportType;
   box=document.createElement('div'); box.id='rec-import-box';
   box.style.cssText='position:fixed;inset:0;z-index:99998;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
-  let h=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:900px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:6px">استيراد إذون إضافة (إذن مستقل لكل رقم)</h3><div style="margin-bottom:10px">هيتعمل <b style="color:#10b981">${ok}</b> إذن مستقل${G.length-ok?` &nbsp; وهيتخطى <b style="color:#ef4444">${G.length-ok}</b> فيهم مشكلة`:''}</div><div class="tbl-wrap"><table><thead><tr><th>رقم الإذن</th><th>التاريخ</th><th>المشروع</th><th>المورد</th><th>الأصناف</th><th>الحالة</th></tr></thead><tbody>`;
-  G.forEach(g=>{ h+=`<tr><td style="font-weight:700">${escHtml(g.doc||'(تلقائي)')}</td><td>${escHtml(g.date||'-')}</td><td>${escHtml(g.project?.name||g.proj||'-')}</td><td>${escHtml(g.vendor?.name||g.sup||'-')}</td><td>${g.rows.length}${g.bad?` <span style="color:#f59e0b">(${g.bad} صنف مش متعرّف)</span>`:''}</td><td style="color:${g.errs.length?'#ef4444':'#10b981'};font-size:12px">${g.errs.length?escHtml(g.errs.join('، ')):'جاهز'}</td></tr>`; });
-  h+=`</tbody></table></div><div style="margin-top:12px;font-size:12px;color:var(--text3)">الضريبة 14% والخصم زي الافتراضي لكل إذن. الأصناف اللي مش متعرّفة بتتخطى. الإذن اللي فيه مشكلة مش بيتسجل.</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-accent" id="rec-import-go" ${ok?'':'disabled'} onclick="runRecImport()">✅ سجّل ${ok} إذن</button><button class="btn btn-ghost" onclick="document.getElementById('rec-import-box').remove()">إلغاء</button></div></div>`;
+  const lab={'وارد':'إذون إضافة','صادر':'إذون صرف','مرتجع':'إذون مرتجع','تحويل':'إذون تحويل'}[T]||'إذون';
+  let h=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:960px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:6px">استيراد ${lab} (إذن مستقل لكل رقم)</h3><div style="margin-bottom:10px">هيتعمل <b style="color:#10b981">${ok}</b> إذن مستقل${G.length-ok?` &nbsp; وهيتخطى <b style="color:#ef4444">${G.length-ok}</b> فيهم مشكلة (مش بيتسجلوا خالص)`:''}</div><div class="tbl-wrap"><table><thead><tr><th>رقم الإذن</th><th>التاريخ</th><th>${T==='تحويل'?'—':'المشروع'}</th><th>${T==='وارد'?'المورد':'—'}</th><th>الأصناف</th><th>الحالة</th></tr></thead><tbody>`;
+  G.forEach(g=>{ h+=`<tr><td style="font-weight:700">${escHtml(g.doc||'(تلقائي)')}</td><td>${escHtml(g.date||'-')}</td><td>${escHtml(g.project?.name||g.proj||'-')}</td><td>${escHtml(g.vendor?.name||(T==='وارد'?g.sup:'')||'-')}</td><td>${g.rows.length}${g.bad.length&&T==='وارد'?` <span style="color:#f59e0b">(${g.bad.length} صنف مش متعرّف هيتخطى)</span>`:''}</td><td style="color:${g.errs.length?'#ef4444':'#10b981'};font-size:12px">${g.errs.length?g.errs.map(escHtml).join('<br>'):'جاهز'}</td></tr>`; });
+  h+=`</tbody></table></div><div style="margin-top:12px;font-size:12px;color:var(--text3)">كل إذن بيتسجل لوحده بنفس منطق الحفظ العادي. الإذن اللي فيه مشكلة مش بيتسجل، صلّحه في الملف وارفعه تاني (الأذون اللي اتسجلت هتتعلّم "مسجل قبل كده").</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-accent" id="rec-import-go" ${ok?'':'disabled'} onclick="runRecImport()">✅ سجّل ${ok} إذن</button><button class="btn btn-ghost" onclick="document.getElementById('rec-import-box').remove()">إلغاء</button></div></div>`;
   box.innerHTML=h; document.body.appendChild(box);
 }
 async function runRecImport(){
-  const G=recImport.filter(g=>!g.errs.length); const btn=document.getElementById('rec-import-go'); if(btn){btn.disabled=true;btn.textContent='جاري التسجيل...';}
+  const G=recImport.filter(g=>!g.errs.length), T=recImportType; const btn=document.getElementById('rec-import-go'); if(btn){btn.disabled=true;btn.textContent='جاري التسجيل...';}
   const done=[], failed=[];
   for(const g of G){
     clearBulkRows();
-    bulkRows=g.rows.map(r=>Object.assign({},r)); renderBulkRows();
-    document.getElementById('bulk-project').value=g.project.id;
+    bulkRows=g.rows.map(r=>{const c={};Object.keys(r).forEach(k=>{if(k[0]!=='_')c[k]=r[k];});return c;}); renderBulkRows();
+    if(T!=='تحويل') document.getElementById('bulk-project').value=g.project.id;
     document.getElementById('bulk-date').value=g.date||'';
-    const sup=document.getElementById('bulk-supplier'); if(sup){ sup.value=g.vendor.id; sup.dispatchEvent(new Event('change',{bubbles:true})); }
+    if(T==='وارد'){ const sup=document.getElementById('bulk-supplier'); if(sup){ sup.value=g.vendor.id; sup.dispatchEvent(new Event('change',{bubbles:true})); } }
+    if(T==='مرتجع'){ const rk=document.getElementById('bulk-return-kind'); if(rk) rk.value='للمخزن'; }
     if(g.doc) document.getElementById('bulk-doc').value=g.doc; else { await autoGenDocNum(); }
     const docNow=document.getElementById('bulk-doc').value;
     try{ await saveBulkMovements(); }catch(e){ failed.push((docNow||'?')+': '+(e.message||e)); break; }
     if(bulkRows.length===0&&document.getElementById('bulk-doc').value==='') done.push(docNow);
-    else { failed.push(docNow+': لم يتسجل'); break; }
+    else { failed.push(docNow+': لم يتسجل (راجع رسالة الخطأ اللي ظهرت)'); break; }
   }
   const box=document.getElementById('rec-import-box'); if(box) box.remove();
   recImport=null;
   toast(`تم تسجيل ${done.length} إذن`+(failed.length?` — وقف عند: ${failed[0]}`:''),failed.length?'error':'success');
-  if(done.length) { try{ if(typeof updateBulkType==='function') updateBulkType(); }catch(e){} }
+  try{ if(typeof updateBulkType==='function') updateBulkType(); }catch(e){}
 }
+// templates: issue/return get a last column for the BOQ item
+const _tpl42=downloadBulkTemplate;
+downloadBulkTemplate=function(){
+  const type=document.getElementById('bulk-type').value;
+  if(type!=='صادر'&&type!=='مرتجع') return _tpl42.apply(this,arguments);
+  const h=['التاريخ','رقم المستند','المشروع',' كود الصنف','اسم الصنف','الكمية','المقاول','مركز تكلفة 1','مركز تكلفة 2','البيان','بند المقايسة'].map(x=>x.trim());
+  const ws=XLSX.utils.aoa_to_sheet([h,['2026-06-13',type==='صادر'?'OUT-001':'RET-001','اسم المشروع','30100100000001','رملة حرشة','5','اسم المقاول','عمارة 1','شقة 101','بيان','اسم بند المقايسة (من المقايسة الرئيسية للمشروع)']]);
+  ws['!cols']=h.map(()=>({wch:20}));
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'template'); XLSX.writeFile(wb,'template_'+type+'.xlsx'); toast('تم تحميل الـ Template ✅','success');
+};
+
+// ===== v42: delete a whole document / entry by its number (admin only) =====
+function isAdminUser(){ return CP?.role==='مدير'; }
+function docRowsFilter(rows,type){
+  if(!type) return rows;
+  return rows.filter(m=>type==='تحويل'?(m.move_kind==='تحويل'):(m.type===type&&m.move_kind!=='تحويل'));
+}
+async function deleteWarehouseDoc(docNum,type){
+  if(!isAdminUser()){toast('حذف الإذن كله للمدير فقط','error');return;}
+  docNum=String(docNum||'').trim(); if(!docNum){toast('اكتب رقم الإذن الأول','error');return;}
+  const {data:all,error:e0}=await sb.from('movements').select('*').eq('doc_number',docNum).limit(5000);
+  if(e0){toast('تعذّر قراءة الإذن: '+e0.message,'error');return;}
+  if(!all||!all.length){toast('مفيش إذن بالرقم ده','error');return;}
+  const kindOf=m=>m.move_kind==='تحويل'?'تحويل':m.type;
+  const kinds=[...new Set(all.map(kindOf))];
+  if(!type&&kinds.length>1){toast('الرقم ده مستخدم في أكتر من نوع ('+kinds.join('، ')+'). اختار النوع من القايمة وجرب تاني','error');return;}
+  const rows=docRowsFilter(all,type||kinds[0]);
+  if(!rows.length){toast('مفيش إذن من النوع ده بالرقم ده','error');return;}
+  const ids=rows.map(m=>m.id);
+  // block if any received quantity was already issued
+  const inflow=rows.filter(isInMov);
+  let layers=[];
+  if(inflow.length){
+    for(let i=0;i<inflow.length;i+=200){
+      const {data:ly,error}=await sb.from('fifo_layers').select('*').in('movement_id',inflow.slice(i,i+200).map(m=>m.id));
+      if(error){toast('تعذّر فحص الأرصدة: '+error.message,'error');return;}
+      layers=layers.concat(ly||[]);
+    }
+    const used=layers.filter(l=>l.qty_remaining<l.qty_original-0.0001);
+    if(used.length){
+      const names=[...new Set(used.map(l=>(allItems.find(x=>x.id===l.item_id)||{}).name||l.item_id))].slice(0,6).join('، ');
+      toast('مينفعش تحذف الإذن: جزء من الكميات اتصرف فعلاً ('+names+'). احذف حركات الصرف اللي بعده الأول. ومفيش حاجة اتمسحت.','error');return;
+    }
+  }
+  const kind=kinds.length===1?kinds[0]:(type||kinds[0]);
+  const totalQty=rows.reduce((s,m)=>s+(+m.qty||0),0);
+  const itemsN=new Set(rows.map(m=>m.item_id)).size;
+  const projN=[...new Set(rows.map(m=>(allProjects.find(p=>p.id===m.project_id)||{}).name||'-'))].join('، ');
+  if(!confirm(`هتمسح الإذن رقم "${docNum}" (${kind}) كله:\n• ${rows.length} حركة، ${itemsN} صنف، إجمالي كميات ${totalQty}\n• المخزن/المشروع: ${projN}\nالرصيد وتكلفة الـ FIFO هيتعدّلوا. مش هينفع يترجع.\nتكمّل؟`)) return;
+  const typed=prompt('للتأكيد اكتب رقم الإذن بالظبط:\n'+docNum);
+  if(typed===null) return;
+  if(String(typed).trim()!==docNum){toast('الرقم مش مطابق، ما اتمسحش حاجة','error');return;}
+  // 1) remove cost layers of the received rows
+  if(layers.length){
+    for(let i=0;i<layers.length;i+=200){ const {error}=await sb.from('fifo_layers').delete().in('id',layers.slice(i,i+200).map(l=>l.id)); if(error){toast('خطأ أثناء الحذف (ما اتمسحش حاجة من الحركات): '+error.message,'error'); await restoreLayers(layers.slice(0,i)); return;} }
+  }
+  // 2) remove the movements
+  for(let i=0;i<ids.length;i+=200){
+    const {error}=await sb.from('movements').delete().in('id',ids.slice(i,i+200));
+    if(error){ toast('خطأ في الحذف: '+error.message+' — اتحذف '+i+' من '+ids.length+' حركة. راجع سجل الحركات.','error'); if(i===0) await restoreLayers(layers); await loadMovements(); return; }
+  }
+  // 3) give the issued quantities back to stock (cost layer)
+  for(const m of rows.filter(x=>!isInMov(x)&&(+x.fifo_cost||0)>0&&(+x.qty||0)>0)){
+    await addFIFOLayer(m.item_id,null,m.qty,m.fifo_cost/m.qty,m.project_id);
+  }
+  // 4) purchase-order received qty and receipt totals
+  const poQ={}; rows.filter(m=>m.po_id&&m.type==='وارد').forEach(m=>{poQ[m.po_id]=(poQ[m.po_id]||0)+(+m.qty||0);});
+  for(const [pid,q] of Object.entries(poQ)){
+    const {data:po}=await sb.from('purchase_orders').select('qty_received,qty_requested').eq('id',pid).maybeSingle();
+    if(po){ const nr=Math.max(0,(+po.qty_received||0)-q); await sb.from('purchase_orders').update({qty_received:nr,status:nr>=po.qty_requested?'مكتمل':nr>0?'جزئي':'مفتوح'}).eq('id',pid); }
+  }
+  if(kind==='وارد'){ try{ await sb.from('receipt_docs').delete().eq('doc_number',docNum).eq('doc_type','وارد'); }catch(e){} }
+  toast(`✅ اتمسح الإذن ${docNum} (${rows.length} حركة)`,'success');
+  await Promise.all([loadMovements(),loadInventory(),loadDashboard()]);
+  try{ await loadPOs(); }catch(e){}
+}
+async function restoreLayers(ls){
+  for(const l of ls){ const c={...l}; delete c.id; try{ await sb.from('fifo_layers').insert(c); }catch(e){} }
+}
+function delDocFromLog(){ deleteWarehouseDoc(document.getElementById('print-doc-num')?.value,document.getElementById('doc-type-filter')?.value||''); }
+function delDocFromBulk(){ deleteWarehouseDoc(document.getElementById('bulk-doc')?.value,document.getElementById('bulk-type')?.value||''); }
+async function deleteEntryByNumber(kind){
+  if(!isAdminUser()){toast('حذف القيد كله للمدير فقط','error');return;}
+  const cfg={ledger:{t:'cost_ledger',amt:'total',reload:()=>loadLedger(),name:'دفتر التكاليف'},custody:{t:'custody_transactions',amt:'amount',reload:()=>loadCustody(),name:'العهد'},xp:{t:'expense_transactions',amt:'amount',reload:()=>loadExpenses(),name:'المصروفات'}}[kind];
+  const num=prompt('اكتب رقم القيد المراد مسحه كله ('+cfg.name+'):'); if(num===null) return;
+  const en=String(num).trim(); if(!en){toast('اكتب رقم القيد','error');return;}
+  let rows=[]; for(let from=0;;from+=1000){ const {data,error}=await sb.from(cfg.t).select('*').eq('entry_number',en).range(from,from+999); if(error){toast('تعذّر القراءة: '+error.message,'error');return;} rows=rows.concat(data||[]); if(!data||data.length<1000) break; }
+  if(!rows.length){toast('مفيش قيد بالرقم ده','error');return;}
+  const dateOf=r=>String(r.entry_date||r.created_at||'').slice(0,4)||'بدون تاريخ';
+  const years=[...new Set(rows.map(dateOf))];
+  if(years.length>1){ const y=prompt('الرقم ده موجود في أكتر من سنة ('+years.join('، ')+'). اكتب السنة اللي عايز تمسح قيدها:'); if(y===null) return; rows=rows.filter(r=>dateOf(r)===String(y).trim()); if(!rows.length){toast('مفيش قيد في السنة دي','error');return;} }
+  const total=rows.reduce((s,r)=>s+(+r[cfg.amt]||0),0);
+  if(!confirm(`هتمسح القيد رقم "${en}" كله (${cfg.name}): ${rows.length} سطر، إجمالي ${total.toLocaleString('ar-EG')}.\nمش هينفع يترجع. تكمّل؟`)) return;
+  const typed=prompt('للتأكيد اكتب رقم القيد بالظبط:\n'+en); if(typed===null) return;
+  if(String(typed).trim()!==en){toast('الرقم مش مطابق، ما اتمسحش حاجة','error');return;}
+  const ids=rows.map(r=>r.id);
+  for(let i=0;i<ids.length;i+=200){ const {error}=await sb.from(cfg.t).delete().in('id',ids.slice(i,i+200)); if(error){toast('خطأ في الحذف: '+error.message+' (اتمسح '+i+' من '+ids.length+')','error'); await cfg.reload(); return;} }
+  toast(`✅ اتمسح القيد ${en} (${rows.length} سطر)`,'success'); await cfg.reload();
+}
+function injectDelButtons(){
+  const adm=isAdminUser();
+  const mk=(id,html,host,pos)=>{ let b=document.getElementById(id); if(!adm){ if(b) b.remove(); return; } if(b||!host) return; b=document.createElement('button'); b.id=id; b.className='btn btn-danger btn-sm'; b.innerHTML=html; host(b); };
+  const logBtn=document.querySelector('#page-movements button[onclick*="printByDocNumber"]');
+  mk('del-doc-log','🗑️ حذف إذن كامل',h=>{ if(logBtn){ h.setAttribute('onclick','delDocFromLog()'); logBtn.insertAdjacentElement('afterend',h);} });
+  const blk=document.getElementById('bulk-load-edit-btn');
+  mk('del-doc-bulk','🗑️ حذف إذن كامل بالرقم',h=>{ if(blk){ h.setAttribute('onclick','delDocFromBulk()'); blk.insertAdjacentElement('afterend',h);} });
+  const lgb=document.querySelector('#page-ledger .page-header button[onclick*="openLedgerModal"]');
+  mk('del-entry-ledger','🗑️ حذف قيد كامل',h=>{ if(lgb){ h.setAttribute('onclick',"deleteEntryByNumber('ledger')"); lgb.insertAdjacentElement('afterend',h);} });
+  const cl=document.getElementById('custody-log'); if(cl&&cl.parentNode) mk('del-entry-custody','🗑️ حذف قيد عهدة كامل',h=>{ h.setAttribute('onclick',"deleteEntryByNumber('custody')"); h.style.margin='6px'; cl.parentNode.insertBefore(h,cl); });
+  const xl=document.getElementById('xp-log'); if(xl&&xl.parentNode) mk('del-entry-xp','🗑️ حذف قيد مصروفات كامل',h=>{ h.setAttribute('onclick',"deleteEntryByNumber('xp')"); h.style.margin='6px'; xl.parentNode.insertBefore(h,xl); });
+}
+setInterval(injectDelButtons,1500);
+// per-row "delete whole document" button in the movements log
+const _renderMov42=renderMovTable;
+renderMovTable=function(){
+  _renderMov42.apply(this,arguments);
+  if(!isAdminUser()) return;
+  const el=document.getElementById('mov-table'); if(!el) return;
+  el.querySelectorAll('button[onclick^="deleteMov("]').forEach(b=>{
+    if(b.dataset.d42) return; b.dataset.d42='1';
+    const tr=b.closest('tr'); const doc=(tr&&tr.children.length>=2)?(tr.children[tr.children.length-3]?.textContent||'').trim():'';
+    if(doc&&doc!=='-'){ const x=document.createElement('button'); x.className='btn btn-ghost btn-sm'; x.title='حذف الإذن كله'; x.textContent='🗑️ الإذن'; x.onclick=()=>deleteWarehouseDoc(doc,''); b.insertAdjacentElement('afterend',x); }
+  });
+};
 
 </script>
 </body>
