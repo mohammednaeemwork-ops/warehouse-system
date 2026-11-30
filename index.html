@@ -1901,15 +1901,15 @@ async function loadAlerts(){
   renderAlerts();
   const unseen=allAlerts.filter(a=>!a.seen).length;
   const badge=document.getElementById('alert-nav-badge');
-  badge.style.display=unseen>0?'inline':'none';
-  badge.textContent=unseen;
+  if(badge){ badge.style.display=unseen>0?'inline':'none';
+  badge.textContent=unseen; }
 }
 function renderAlerts(){
   const unseen=allAlerts.filter(a=>!a.seen);
   const card=document.getElementById('qty-alerts-card');
   if(!unseen.length){
     if(card) card.style.display='none';
-    document.getElementById('qty-alerts-list').innerHTML='';
+    const _ql=document.getElementById('qty-alerts-list'); if(_ql) _ql.innerHTML='';
     return;
   }
   if(card) card.style.display='block';
