@@ -8665,7 +8665,7 @@ function docRowsFilter(rows,type){
 async function deleteWarehouseDoc(docNum,type){
   if(!isAdminUser()){toast('حذف الإذن كله للمدير فقط','error');return;}
   docNum=String(docNum||'').trim(); if(!docNum){toast('اكتب رقم الإذن الأول','error');return;}
-  const {data:all,error:e0}=await sb.from('movements').select('*').eq('doc_number',docNum).limit(5000);
+  const {data:all,error:e0}=await sb.from(MOV_READ).select('*').eq('doc_number',docNum).limit(5000);
   if(e0){toast('تعذّر قراءة الإذن: '+e0.message,'error');return;}
   if(!all||!all.length){toast('مفيش إذن بالرقم ده','error');return;}
   const kindOf=m=>m.move_kind==='تحويل'?'تحويل':m.type;
