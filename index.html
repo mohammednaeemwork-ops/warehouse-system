@@ -6590,7 +6590,7 @@ async function handleLedgerImport(input){
       const c=ccs[pj]||(ccs[pj]={n:0,total:0,c1:lgiTxt(r[2]),c2:lgiTxt(r[3])}); c.n++; c.total+=lgiNum(r[16])||lgiNum(r[14])||0;
     }
     lgiMeta={sections:secs,ccs,accs,skipped,file:file.name,sheet:wsName};
-    lgiMap={sec:{},cc:{},holder:{},acc:{}};
+    lgiMap={sec:{},cc:{},holder:{},acc:{},boq:{}};
     Object.keys(accs).forEach(a=>{lgiMap.acc[a]=a?lgiMatchAcc(a):'';});
     Object.keys(secs).forEach(s=>{lgiMap.sec[s]=lgiDefaultType(s);});
     Object.keys(ccs).forEach(p=>{lgiMap.cc[p]=p?lgiMatchCC(p,ccs[p].c2,ccs[p].c1):'';});
@@ -6632,7 +6632,9 @@ function lgiBuild(batch){
     const inv=lgiDate(r[19]); if(inv.bad) why.push('تاريخ المستند غير صالح');
     const hKey=lgiHolderKey(sec); const holder=type==='عهدة'?(lgiHolderFor(hKey)||null):null; if(type==='عهدة'&&hKey&&!holder){ why.push('صاحب العهدة غير موجود في الشجرة'); raw.push('صاحب العهدة بالشيت: '+hKey); }
     const _is1202=!!(acc&&String(acc.account_code).startsWith('1202'));
-    const _sid=(_is1202&&cc.project_id)?siteItemId(cc.project_id):null;
+    let _sid=null; { const _bt=lgiTxt(r[24]); const _its=cc.project_id?masterItemsOf(cc.project_id):[];
+      if(_bt&&cc.project_id){ const nb=normAr(_bt); const hit=_its.find(i=>normAr(String(i.description).trim())===nb||String(i.seq)===_bt||normAr(boqItemLabel(i))===nb); if(hit) _sid=hit.id; else why.push('بند المقايسة "'+_bt+'" مش موجود في مقايسة المشروع'); }
+      if(!_sid&&_is1202&&cc.project_id){ const d=(lgiMap.boq||{})[cc.project_id]; _sid=d?parseInt(d):siteItemId(cc.project_id); } }
     if(_is1202&&!cc.project_id) why.push('حساب 1202 لازم يتحدد له مشروع عشان بند المقايسة');
     else if(_is1202&&!_sid) why.push('مفيش بند "تجهيزات الموقع" للمشروع (جهّزه من المقايسات)');
     out.push({row,payload:{boq_item_id:_sid,entry_type:type,entry_date:d.v,project_id:cc.project_id||null,cost_center_id:cc.cost_center_id||null,cost_center2_id:cc.cost_center2_id||null,section_raw:sec||null,
@@ -6682,6 +6684,12 @@ function lgiRender(){
   <table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th ${th}>الحساب في الشيت</th><th ${th}>السطور</th><th ${th}>حساب الشجرة</th></tr>`+
   accKeys.slice().sort((a,b)=>((!!lgiMap.acc[a])-(!!lgiMap.acc[b]))||(lgiMeta.accs[b].n-lgiMeta.accs[a].n)).map(k=>{const i=accKeys.indexOf(k);return `<tr><td ${td}>${k?escHtml(k):'بلانك'}</td><td ${td}>${lgiMeta.accs[k].n}</td><td ${td}>${k?`<input list="lgi-coa-list" style="min-width:280px" value="${escHtml(accLab(lgiMap.acc[k]))}" onchange="lgiSetAcc(${i},this.value)">${lgiMap.acc[k]?'':' <span style="color:#d97706">⚠️</span>'}`:'—'}</td></tr>`;}).join('')+`</table>`;
   window.lgiAccKeys=accKeys;
+  const _bp={}; lgiBuilt.forEach(o=>{ const p=o.payload; if(p.project_id&&String(p.account_code||'').startsWith('1202')) _bp[p.project_id]=(_bp[p.project_id]||0)+1; });
+  const _bpk=Object.keys(_bp);
+  const bh=`<h4 style="margin:14px 0 4px">5) بند المقايسة لقيود أعمال تحت التنفيذ (1202)</h4>
+  <div style="font-size:12px;color:var(--text3);margin-bottom:4px">كل سطر على حساب 1202 لازم يتربط ببند. اختار بند لكل مشروع (الافتراضي "تجهيزات الموقع"). لو الشيت فيه عمود 25 اسمه "بند المقايسة" بياخد منه لكل سطر، وبيتغلب على الاختيار ده. الحسابات التانية بتتسجل من غير بند (اختياري).</div>
+  <table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th ${th}>المشروع</th><th ${th}>سطور 1202</th><th ${th}>البند</th></tr>`+
+  (_bpk.length?_bpk.map(pid=>{ const cur=(lgiMap.boq||{})[pid]||siteItemId(pid)||''; return `<tr><td ${td}>${escHtml(allProjects.find(p=>String(p.id)===String(pid))?.name||pid)}</td><td ${td}>${_bp[pid]}</td><td ${td}><select style="max-width:340px" onchange="lgiMap.boq['${pid}']=this.value;lgiRender()">${boqOptions(pid,cur,masterItemsOf(pid).length?'اختر البند...':'مفيش مقايسة رئيسية للمشروع')}</select></td></tr>`; }).join(''):`<tr><td ${td} colspan="3">مفيش سطور على حسابات 1202 مربوطة بمشروع</td></tr>`)+`</table>`;
   const unm=ccKeys.filter(k=>k&&!lgiMap.cc[k]).length;
   let h=`<div style="font-size:13px;line-height:1.9"><b>${escHtml(lgiMeta.file)}</b> (تاب ${escHtml(lgiMeta.sheet)}): قريت <b>${lgiLines.length}</b> سطر، وتجاهلت <b>${lgiMeta.skipped}</b> سطر فاضي.<br>
   جاهز للرفع: <b>${fresh.length}</b> سطر في <b>${groups.size}</b> قيد (السطور اللي ليها نفس رقم القيد بتتجمع في قيد واحد). موجود قبل كده ومش هيتكرر: <b>${dup.length}</b>. محتاج مراجعة: <b>${rev}</b>. مراكز تكلفة مش مربوطة: <b>${unm}</b>.</div>
@@ -6694,6 +6702,7 @@ function lgiRender(){
   <table style="width:100%;font-size:13px;border-collapse:collapse"><tr><th ${th}>الاسم في الشيت</th><th ${th}>السطور</th><th ${th}>مربوط بـ</th></tr>`+
   ccKeys.map((p,i)=>`<tr><td ${td}>${p?escHtml(p):'بلانك'}</td><td ${td}>${lgiMeta.ccs[p].n}</td><td ${td}>${p?`<select style="max-width:300px" onchange="lgiMap.cc[lgiCcKeys[${i}]]=this.value;lgiRender()">${ccOpt(lgiMap.cc[p])}</select>`:'—'}</td></tr>`).join('')+`</table>
   ${ah}
+  ${bh}
   <div style="margin:14px 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
     <button class="btn btn-ghost" onclick="lgiDownloadReview()">📥 نزّل ملف المراجعة (${rev})</button>
     <button class="btn btn-accent" onclick="lgiRun('test')">🧪 جرّب 20 سطر بس</button>
@@ -6701,8 +6710,8 @@ function lgiRender(){
     <label style="font-size:12px"><input type="checkbox" ${lgiFlagOnly?'checked':''} onchange="lgiFlagOnly=this.checked;lgiRender()"> أعرض اللي محتاج مراجعة بس</label></div>
   <div id="lgi-progress" style="font-size:13px;margin-bottom:8px"></div>
   <h4 style="margin:6px 0 4px">معاينة (أول ${lgiShow} سطر) <button class="btn btn-ghost btn-sm" onclick="lgiShow+=100;lgiRender()">اعرض 100 زيادة</button></h4>
-  <div style="overflow:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr><th ${th}>صف</th><th ${th}>النوع</th><th ${th}>التاريخ</th><th ${th}>مركز التكلفة</th><th ${th}>المورد/المقاول</th><th ${th}>البيان</th><th ${th}>الإجمالي</th><th ${th}>ملاحظات</th></tr>`+
-  fresh.filter(o=>!lgiFlagOnly||o.payload.needs_review).slice(0,lgiShow).map(o=>{const p=o.payload,c=allCostCenters.find(x=>x.id===(p.cost_center2_id||p.cost_center_id));return `<tr><td ${td}>${o.row}</td><td ${td}>${p.entry_type}</td><td ${td}>${p.entry_date||'بلانك'}</td><td ${td}>${c?escHtml(c.name):'بلانك'}</td><td ${td}>${escHtml(p.vendor_name||'بلانك')}${p.vendor_name&&!p.vendor_id?' ⚠️':''}</td><td ${td}>${escHtml((p.description||'بلانك').slice(0,40))}</td><td ${td}>${fnum(p.total||0)}</td><td ${td} style="color:#d97706">${p.needs_review?'⚠️ '+escHtml(p.review_reason):''}</td></tr>`;}).join('')+`</table></div>
+  <div style="overflow:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr><th ${th}>صف</th><th ${th}>النوع</th><th ${th}>التاريخ</th><th ${th}>مركز التكلفة</th><th ${th}>المورد/المقاول</th><th ${th}>البيان</th><th ${th}>الإجمالي</th><th ${th}>بند المقايسة</th><th ${th}>ملاحظات</th></tr>`+
+  fresh.filter(o=>!lgiFlagOnly||o.payload.needs_review).slice(0,lgiShow).map(o=>{const p=o.payload,c=allCostCenters.find(x=>x.id===(p.cost_center2_id||p.cost_center_id));return `<tr><td ${td}>${o.row}</td><td ${td}>${p.entry_type}</td><td ${td}>${p.entry_date||'بلانك'}</td><td ${td}>${c?escHtml(c.name):'بلانك'}</td><td ${td}>${escHtml(p.vendor_name||'بلانك')}${p.vendor_name&&!p.vendor_id?' ⚠️':''}</td><td ${td}>${escHtml((p.description||'بلانك').slice(0,40))}</td><td ${td}>${fnum(p.total||0)}</td><td ${td} style="font-size:11px">${p.boq_item_id?escHtml((()=>{const it=allBoqItems.find(i=>i.id===p.boq_item_id);return it?boqItemLabel(it):'مربوط';})()):(String(p.account_code||'').startsWith('1202')?'<span style="color:#ef4444">ناقص</span>':'-')}</td><td ${td} style="color:#d97706">${p.needs_review?'⚠️ '+escHtml(p.review_reason):''}</td></tr>`;}).join('')+`</table></div>
   <h4 style="margin:14px 0 4px">دفعات اتعملت قبل كده (للتراجع)</h4><div id="lgi-batches"></div>`;
   window.lgiSecKeys=secKeys; window.lgiCcKeys=ccKeys;
   document.getElementById('lgi-body').innerHTML=h;
@@ -6756,9 +6765,9 @@ async function lgiRun(mode){
   document.getElementById('lgi-progress').innerHTML='<b style="color:#16a34a">تمام: اترفع '+done+' سطر في الدفعة '+escHtml(batch)+'.</b>'+(mode==='test'?' افتح السجل وراجعهم، لو سليمين امسح دفعة التجربة وارفع الكل.':'');
 }
 function lgiTemplate(){
-  const H=['التاريخ','اسم المشروع/الفرع','مركز تكلفة 1','مركز تكلفة 2','القسم','اسم الحساب','بند الاعمال','اسم المقاول/المورد','رقم المستخلص/اذن الصرف','البيان','الوحده','الكمية','السعر','نسبة الصرف','القيمة','ض.ق.م','الاجمالي','رقم القيد','نوع المستند','تاريخ المستند','موقف ضريبة الخصم','قيمة الضريبة','رابط الفاتورة','ملاحظات'];
-  const ex1=['2026-01-15','مشروع شورز','','','مصاريف','مصروفات نثرية (اسم حساب من الشجرة)','','اسم المورد','','شراء مستلزمات','عدد',2,500,1,1000,140,1140,'3001/1','فاتورة','2026-01-14','','','',''];
-  const ex2=['2026-01-20','مقرات','','','اسم صاحب العهدة','','','','','عهدة','',1,2000,1,2000,0,2000,'3001/2','إذن صرف','','','','',''];
+  const H=['التاريخ','اسم المشروع/الفرع','مركز تكلفة 1','مركز تكلفة 2','القسم','اسم الحساب','بند الاعمال','اسم المقاول/المورد','رقم المستخلص/اذن الصرف','البيان','الوحده','الكمية','السعر','نسبة الصرف','القيمة','ض.ق.م','الاجمالي','رقم القيد','نوع المستند','تاريخ المستند','موقف ضريبة الخصم','قيمة الضريبة','رابط الفاتورة','ملاحظات','بند المقايسة (اختياري)'];
+  const ex1=['2026-01-15','مشروع شورز','','','مصاريف','مصروفات نثرية (اسم حساب من الشجرة)','','اسم المورد','','شراء مستلزمات','عدد',2,500,1,1000,140,1140,'3001/1','فاتورة','2026-01-14','','','','',''];
+  const ex2=['2026-01-20','مقرات','','','اسم صاحب العهدة','','','','','عهدة','',1,2000,1,2000,0,2000,'3001/2','إذن صرف','','','','','',''];
   const ws=XLSX.utils.aoa_to_sheet([H,ex1,ex2]);
   const ins=XLSX.utils.aoa_to_sheet([['تعليمات'],['1) السطر الأول عناوين الأعمدة، ماتغيرش ترتيبها ولا أسمائها.'],['2) عمود القسم يحدد النوع: مصاريف، عهد، استحقاق، مستخلصات، الأصول. (اسم الشخص = عهدة على الشخص ده. أي قيمة تانية هتسألك تختار نوعها قبل الرفع)'],['   لو القسم اسم شخص يتسجل عهدة على الشخص ده. كلمة عهد لوحدها معناها عهدة من غير صاحب (هتتعلّم للمراجعة).'],['3) السطور اللي ليها نفس رقم القيد بتتجمع في قيد واحد.'],['4) اكتب التاريخ كده: 2026-01-15. اكتب الأرقام من غير فاصلة.'],['   اسم الحساب لازم يكون زي اسمه في شجرة الحسابات. واللي مش مطابق هتختار له الحساب قبل الرفع.'],['5) امسح سطري المثال قبل ما ترفع.'],['6) السطور الفاضية بتتجاهل. السطور الغلط بتترفع ومتعلّمة للمراجعة، مفيش حاجة بتتحذف.']]);
   const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'entry'); XLSX.utils.book_append_sheet(wb,ins,'تعليمات'); XLSX.writeFile(wb,'cost_ledger_template.xlsx');
