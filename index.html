@@ -8566,6 +8566,7 @@ importFromExcel=function(e){
         if(isIn){
           row.price=whNoPrice()?'':(r[6]||''); row.unit=r[7+sh]||item?.unit||''; row.supplier=r[8+sh]||''; row.max_qty=r[9+sh]||''; row.notes=r[10+sh]||'';
           if(!g.sup) g.sup=String(row.supplier||'').trim();
+          { const _sv=_norm(row.supplier); if(_sv){ (g._sups=g._sups||new Set()).add(_sv); } }
         } else if(isTrans){
           const f=allProjects.find(p=>_norm(p.name)===_norm(r[5])||(p.code&&_norm(p.code)===_norm(r[5])));
           const t=allProjects.find(p=>_norm(p.name)===_norm(r[6])||(p.code&&_norm(p.code)===_norm(r[6])));
@@ -8590,7 +8591,9 @@ importFromExcel=function(e){
         }
         if(isIn){
           g.vendor=findVend(g.sup);
-          if(!g.vendor) g.errs.push('المورد "'+(g.sup||'فاضي')+'" مش موجود في الموردين والمقاولين');
+          if(!g.sup){ const tv=allVendors.find(v=>String(v.id)===String(document.getElementById('bulk-supplier')?.value||'')); if(tv){ g.vendor=tv; g.srcTop=true; } }
+          if(!g.vendor) g.errs.push((g.sup?'المورد "'+g.sup+'" مش موجود في الموردين والمقاولين':'مفيش مورد للإذن ده: اكتبه في عمود المورد في الملف'));
+          if(g._sups&&g._sups.size>1) g.errs.push('الإذن فيه أكتر من مورد مختلف في صفوفه، لازم مورد واحد لكل رقم إذن');
         } else if(!isTrans){
           g.rows.forEach(r=>{
             const c1=findCC1(r._cc1txt,g.project?.id); const c2=findCC2(r._cc2txt,c1);
@@ -8619,8 +8622,8 @@ function showRecImportPreview(){
   box=document.createElement('div'); box.id='rec-import-box';
   box.style.cssText='position:fixed;inset:0;z-index:99998;background:#000a;display:flex;align-items:center;justify-content:center;padding:16px';
   const lab={'وارد':'إذون إضافة','صادر':'إذون صرف','مرتجع':'إذون مرتجع','تحويل':'إذون تحويل'}[T]||'إذون';
-  let h=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:960px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:6px">استيراد ${lab} (إذن مستقل لكل رقم)</h3><div style="margin-bottom:10px">هيتعمل <b style="color:#10b981">${ok}</b> إذن مستقل${G.length-ok?` &nbsp; وهيتخطى <b style="color:#ef4444">${G.length-ok}</b> فيهم مشكلة (مش بيتسجلوا خالص)`:''}</div><div class="tbl-wrap"><table><thead><tr><th>رقم الإذن</th><th>التاريخ</th><th>${T==='تحويل'?'—':'المشروع'}</th><th>${T==='وارد'?'المورد':'—'}</th><th>الأصناف</th><th>الحالة</th></tr></thead><tbody>`;
-  G.forEach(g=>{ h+=`<tr><td style="font-weight:700">${escHtml(g.doc||'(تلقائي)')}</td><td>${escHtml(g.date||'-')}</td><td>${escHtml(g.project?.name||g.proj||'-')}</td><td>${escHtml(g.vendor?.name||(T==='وارد'?g.sup:'')||'-')}</td><td>${g.rows.length}${g.bad.length&&T==='وارد'?` <span style="color:#f59e0b">(${g.bad.length} صنف مش متعرّف هيتخطى)</span>`:''}</td><td style="color:${g.errs.length?'#ef4444':'#10b981'};font-size:12px">${g.errs.length?g.errs.map(escHtml).join('<br>'):'جاهز'}</td></tr>`; });
+  let h=`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:960px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:6px">استيراد ${lab} (إذن مستقل لكل رقم)</h3>${T==='وارد'?'<div style="margin-bottom:8px;font-size:12px;color:var(--text2)">المورد بيتاخد من عمود "المورد" في الملف لكل رقم إذن (مش من خانة المورد فوق). لو إذن ملوش مورد في الملف بيتاخد من الخانة فوق لو انت مختارها.</div>':''}<div style="margin-bottom:10px">هيتعمل <b style="color:#10b981">${ok}</b> إذن مستقل${G.length-ok?` &nbsp; وهيتخطى <b style="color:#ef4444">${G.length-ok}</b> فيهم مشكلة (مش بيتسجلوا خالص)`:''}</div><div class="tbl-wrap"><table><thead><tr><th>رقم الإذن</th><th>التاريخ</th><th>${T==='تحويل'?'—':'المشروع'}</th><th>${T==='وارد'?'المورد':'—'}</th><th>الأصناف</th><th>الحالة</th></tr></thead><tbody>`;
+  G.forEach(g=>{ h+=`<tr><td style="font-weight:700">${escHtml(g.doc||'(تلقائي)')}</td><td>${escHtml(g.date||'-')}</td><td>${escHtml(g.project?.name||g.proj||'-')}</td><td>${escHtml(g.vendor?.name||(T==='وارد'?g.sup:'')||'-')}${g.srcTop?' <span style="font-size:11px;color:#f59e0b">(من خانة المورد فوق)</span>':(g.vendor&&T==='وارد'?' <span style="font-size:11px;color:#10b981">(من الملف)</span>':'')}</td><td>${g.rows.length}${g.bad.length&&T==='وارد'?` <span style="color:#f59e0b">(${g.bad.length} صنف مش متعرّف هيتخطى)</span>`:''}</td><td style="color:${g.errs.length?'#ef4444':'#10b981'};font-size:12px">${g.errs.length?g.errs.map(escHtml).join('<br>'):'جاهز'}</td></tr>`; });
   h+=`</tbody></table></div><div style="margin-top:12px;font-size:12px;color:var(--text3)">كل إذن بيتسجل لوحده بنفس منطق الحفظ العادي. الإذن اللي فيه مشكلة مش بيتسجل، صلّحه في الملف وارفعه تاني (الأذون اللي اتسجلت هتتعلّم "مسجل قبل كده").</div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn btn-accent" id="rec-import-go" ${ok?'':'disabled'} onclick="runRecImport()">✅ سجّل ${ok} إذن</button><button class="btn btn-ghost" onclick="document.getElementById('rec-import-box').remove()">إلغاء</button></div></div>`;
   box.innerHTML=h; document.body.appendChild(box);
 }
@@ -8783,6 +8786,9 @@ renderMovTable=function(){
   });
 };
 
+
+// note under the import button
+(function(){ const b=document.querySelector('#page-bulk-movement button[onclick*="excel-import"]'); if(b&&!document.getElementById('imp-note')){ const n=document.createElement('div'); n.id='imp-note'; n.style.cssText='font-size:11px;color:var(--text3);margin-top:4px;max-width:320px'; n.textContent='الاستيراد: كل رقم إذن بيتسجل لوحده، والمورد من عمود "المورد" في الملف. التسجيل العادي (يدوي) زي ما هو، المورد فوق.'; b.parentNode.appendChild(n); } })();
 </script>
 </body>
 </html>
