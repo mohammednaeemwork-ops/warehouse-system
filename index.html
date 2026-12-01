@@ -610,7 +610,7 @@ tr:hover td{background:#ffffff05;}
         </div>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:12px;background:var(--bg3);border-radius:12px;margin-bottom:12px;align-items:end">
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">نوع الحركة *</label><select id="bulk-type" onchange="updateBulkType()" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px"><option value="وارد">⬇️ وارد</option><option value="صادر">⬆️ صادر</option><option value="مرتجع">↩️ مرتجع</option><option value="تحويل">🔀 تحويل</option></select></div>
-          <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">المشروع *</label><select id="bulk-project" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px"><option value="">اختر المشروع</option></select></div>
+          <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">المشروع *</label><select id="bulk-project" onchange="onBulkProjectChange()" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px"><option value="">اختر المشروع</option></select></div>
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">رقم المستند</label><div style="display:flex;gap:6px"><input type="text" id="bulk-doc" placeholder="INV-001" style="flex:1;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><button class="btn btn-ghost btn-sm" onclick="autoGenDocNum()" title="توليد تلقائي">🔢</button></div></div>
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">🔗 لينك الدرايف (اختياري)</label><input type="text" id="bulk-drive" placeholder="https://drive.google.com/..." style="width:240px;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div>
           <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">تاريخ الحركة</label><input type="date" id="bulk-date" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"></div>
@@ -1696,11 +1696,12 @@ function populateSelectsCore(){
   const ccOpts=COSTS_DATA.map(c=>`<option value="${c}">${c}</option>`).join('');
   document.getElementById('im-cost').innerHTML='<option value="">اختر اسم التكلفة</option>'+ccOpts;
   const projOpts=allProjects.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  const realProjOpts=realProjects().map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
   ['bulk-project','mov-proj-f','cc-project'].forEach(id=>{
     const el=document.getElementById(id);
     if(!el) return;
     const def=id==='bulk-project'?'<option value="">اختر المشروع</option>':id==='cc-project'?'<option value="">غير مرتبط</option>':'<option value="">كل المشاريع</option>';
-    el.innerHTML=def+projOpts;
+    el.innerHTML=def+(id==='bulk-project'?realProjOpts:projOpts);
   });
   // Populate bulk cost center dropdown from allCostCenters
   const bulkCC=document.getElementById('bulk-cc');
@@ -2124,6 +2125,7 @@ function refreshBulkBoq(i){
   else if(bulkRows[i].boq_item_id&&!masterItemsOf(pid).some(x=>String(x.id)===String(bulkRows[i].boq_item_id))) bulkRows[i].boq_item_id='';
   el.innerHTML=bulkBoqOpts(i);
 }
+function onBulkProjectChange(){ renderBulkRows(); }
 function filterCC2(i,cc1Value){
   const cc2El=document.getElementById(`bulk-cc2-${i}`);
   if(!cc2El)return;
@@ -2143,8 +2145,12 @@ function renderBulkRows(){
   const isTrans=type==='تحويل';
   const cc1List=allCostCenters.filter(x=>(x.level||1)===1);
   const cc2List=allCostCenters.filter(x=>(x.level||1)===2);
+  const _bulkPid=document.getElementById('bulk-project')?.value||'';
+  bulkRows.forEach(r=>{ if(r.cost_center_id){const c=allCostCenters.find(x=>String(x.id)===String(r.cost_center_id)); if(!_bulkPid||!c||String(c.project_id)!==String(_bulkPid)){ r.cost_center_id=''; r.cost_center2_id=''; } } });
+  const cc1Ph=!_bulkPid?'اختر المشروع الأول':(cc1List.some(c=>String(c.project_id)===String(_bulkPid))?'م.تكلفة 1':'مفيش مراكز تكلفة للمشروع');
   function mkCC1Options(selectedId){
-    return cc1List.map(c=>`<option value="${c.id}"${String(c.id)===String(selectedId)?' selected':''}>${c.name}</option>`).join('');
+    if(!_bulkPid) return '';
+    return cc1List.filter(c=>String(c.project_id)===String(_bulkPid)).map(c=>`<option value="${c.id}"${String(c.id)===String(selectedId)?' selected':''}>${c.name}</option>`).join('');
   }
   function mkCC2Options(selectedId,parentId){
     const list=parentId?cc2List.filter(c=>String(c.parent_id)===String(parentId)):cc2List;
@@ -2187,7 +2193,7 @@ function renderBulkRows(){
         <option value="">اختر المقاول</option>${conOpts}
       </select></td>
       <td><select onchange="bulkRows[${i}].cost_center_id=this.value;filterCC2(${i},this.value)" id="bulk-cc1-${i}">
-        <option value="">م.تكلفة 1</option>${mkCC1Options(row.cost_center_id)}
+        <option value="">${cc1Ph}</option>${mkCC1Options(row.cost_center_id)}
       </select></td>
       <td><select onchange="bulkRows[${i}].cost_center2_id=this.value;refreshBulkBoq(${i})" id="bulk-cc2-${i}">
         <option value="">م.تكلفة 2</option>${mkCC2Options(row.cost_center2_id,row.cost_center_id)}
@@ -2200,7 +2206,7 @@ function renderBulkRows(){
       h+=`
       <td><select onchange="setRowVendor(${i},this.value)" style="width:100%"><option value="">اختر المقاول</option>${conOptsR}</select></td>
       <td><select onchange="bulkRows[${i}].cost_center_id=this.value;filterCC2(${i},this.value)" id="bulk-cc1-${i}">
-        <option value="">م.تكلفة 1</option>${mkCC1Options(row.cost_center_id)}
+        <option value="">${cc1Ph}</option>${mkCC1Options(row.cost_center_id)}
       </select></td>
       <td><select onchange="bulkRows[${i}].cost_center2_id=this.value;refreshBulkBoq(${i})" id="bulk-cc2-${i}">
         <option value="">م.تكلفة 2</option>${mkCC2Options(row.cost_center2_id,row.cost_center_id)}
@@ -6984,7 +6990,7 @@ function renderPOTable(data){
 
 // PO BULK GRID
 function initPOBulk(){
-  const projOpts=allProjects.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  const projOpts=realProjects().map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
   document.getElementById('po-bulk-project').innerHTML='<option value="">اختر المشروع</option>'+projOpts;
   if(poBulkRows.length===0) addPORow();
   else renderPORows();
@@ -7569,7 +7575,7 @@ function renderPQTable(data){
   document.getElementById('pq-pag').innerHTML=`<span>${total} صنف | صفحة ${pqPg} من ${pages}</span><div class="page-btns"><button onclick="pqPg--;filterPQ()" ${pqPg<=1?'disabled':''}>السابق</button><button onclick="pqPg++;filterPQ()" ${pqPg>=pages?'disabled':''}>التالي</button></div>`;
 }
 function initPQBulk(){
-  const projOpts=allProjects.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  const projOpts=realProjects().map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
   const el=document.getElementById('pq-project');
   if(el)el.innerHTML='<option value="">اختر المشروع</option>'+projOpts;
   if(!pqRows.length)addPQRow();else renderPQRows();
