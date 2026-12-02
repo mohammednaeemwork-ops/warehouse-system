@@ -637,16 +637,6 @@ tr:hover td{background:#ffffff05;}
           </table>
         </div>
         <button class="add-row-btn" onclick="addBulkRow()">➕ إضافة صنف</button>
-        <div id="bulk-fin-panel" style="display:none;margin-top:14px;padding:14px;background:var(--bg3);border-radius:12px;border:1px solid var(--border)">
-          <div style="font-weight:800;margin-bottom:10px">🧾 إجماليات إذن الإضافة (للمدير / محاسب المخزن بس)</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end">
-            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">خصم %</label><input type="number" step="any" min="0" id="fin-disc-pct" oninput="finInput('pct')" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></div>
-            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">أو خصم مبلغ</label><input type="number" step="any" min="0" id="fin-disc-amt" oninput="finInput('amt')" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></div>
-            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">ضريبة القيمة المضافة %</label><input type="number" step="any" min="0" id="fin-vat-pct" oninput="finInput('vat')" style="width:100%;padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px;color:var(--text)"></div>
-            <div><label style="font-size:11px;color:var(--text3);display:block;margin-bottom:4px">خصم وتحصيل (ثابت)</label><div style="padding:8px;background:var(--bg2);border:1px solid var(--border);border-radius:8px">1%</div></div>
-          </div>
-          <div id="fin-totals" style="margin-top:12px;font-size:13px;line-height:2"></div>
-        </div>
       </div>
     </div>
 
@@ -8069,7 +8059,7 @@ const _updBulkSum28=updateBulkSummary;
 updateBulkSummary=function(){_updBulkSum28.apply(this,arguments);renderFin();};
 const _updBulkType28=updateBulkType;
 updateBulkType=function(){_updBulkType28.apply(this,arguments);
-  if(!document.getElementById('fin-vat-pct').value){document.getElementById('fin-vat-pct').value=14;}
+  const _fvEl=document.getElementById('fin-vat-pct'); if(_fvEl&&!_fvEl.value){_fvEl.value=14;}
   renderFin();
   const d=document.getElementById('bulk-doc');
   if(d&&!d.value&&!editDocMode) autoGenDocNum();
@@ -8081,7 +8071,7 @@ clearBulkRows=function(){_bulkCleared28=true;_clearBulk28.apply(this,arguments);
 const _saveBulk28=saveBulkMovements;
 saveBulkMovements=async function(){
   const type=document.getElementById('bulk-type').value;
-  const useFin=type==='وارد'&&canPrice()&&!whNoPrice();
+  const useFin=false; // v58: بلوك إجماليات إذن الإضافة اتشال بطلب المستخدم — السعر بيتحفظ زي ما هو ومفيش حفظ إجماليات ضريبية
   let fin=null,scaled=[];
   const docNum=editDocMode?editDocNumber:(document.getElementById('bulk-doc').value||'').trim();
   const proj=parseInt(document.getElementById('bulk-project').value)||null;
@@ -8104,18 +8094,8 @@ saveBulkMovements=async function(){
   }
 };
 const _loadDocEdit28=loadDocForEdit;
-loadDocForEdit=async function(){
-  await _loadDocEdit28.apply(this,arguments);
-  if(!editDocMode||!canPrice()) return;
-  const {data}=await sb.from('receipt_docs').select('*').eq('doc_number',editDocNumber).eq('doc_type','وارد').maybeSingle();
-  if(!data) return;
-  const d=(+data.discount_pct||0)/100;
-  if(d>0&&d<1) bulkRows.forEach(r=>{if(parseFloat(r.price)>0) r.price=rd4(parseFloat(r.price)/(1-d));});
-  document.getElementById('fin-disc-pct').value=data.discount_pct||'';
-  document.getElementById('fin-disc-amt').value='';
-  document.getElementById('fin-vat-pct').value=data.vat_pct||'';
-  renderBulkRows();updateBulkSummary();
-};
+// v58: بلوك الإجماليات اتشال — مفيش استرجاع خصم عند فتح إذن للتعديل (السعر المعروض = المحفوظ زي ما هو)
+loadDocForEdit=async function(){ await _loadDocEdit28.apply(this,arguments); };
 // ===== v28: automatic document numbers (INV-2026-0001) =====
 autoGenDocNum=async function(){
   const type=document.getElementById('bulk-type')?.value||'وارد';
