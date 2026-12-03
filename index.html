@@ -1250,7 +1250,7 @@ document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // AUTO-UPDATE CHECK FOR CONTENT CHANGES
 // APP_VERSION must be bumped (and version.json updated to match) every time index.html is redeployed.
-const APP_VERSION='2026.08.27.19';
+const APP_VERSION='2026.08.27.19'; // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -2301,6 +2301,39 @@ async function whQty(itemId,pid){
   if(error){return allInventory.find(i=>i.id===itemId)?.qty??null;}
   return data?(data.qty||0):0;
 }
+// v62: رصيد الصنف بتاريخ معين (وارد قبل أو يساوي التاريخ ناقص صادر قبل أو يساوي التاريخ) — قاعدة "ممنوع صرف قبل وارده"
+async function whQtyAsOf(itemId,pid,dateStr){
+  if(!dateStr) return null;
+  let q=sb.from(MOV_READ).select('qty,type,move_kind,created_at').eq('item_id',itemId).lte('created_at',dateStr+'T23:59:59.999Z');
+  if(pid) q=q.eq('project_id',pid);
+  const {data,error}=await q;
+  if(error) return null;
+  return (data||[]).reduce((s,m)=>s+((m.type==='وارد'||(m.type==='مرتجع'&&(m.move_kind||'للمخزن')!=='للمورد'))?(+m.qty||0):-(+m.qty||0)),0);
+}
+// v62: كمية الطبقات المتسعرة المتاحة بتاريخ معين (لرسالة التأكيد بتاعة التكلفة صفر)
+async function fifoInfoAsOf(item_id,project_id,dateStr){
+  let q=sb.from('fifo_layers').select('qty_remaining,unit_price,layer_date').eq('item_id',item_id).gt('qty_remaining',0);
+  if(project_id) q=q.eq('project_id',project_id);
+  const {data,error}=await q;
+  if(error) return fifoInfo(item_id,project_id);
+  const L=(data||[]).filter(l=>!l.layer_date||String(l.layer_date).slice(0,10)<=dateStr);
+  const qty=L.reduce((a,l)=>a+(+l.qty_remaining||0),0);
+  const val=L.reduce((a,l)=>a+(+l.qty_remaining||0)*(+l.unit_price||0),0);
+  return {qty, avg:qty>0?val/qty:0, last:L.length?(+L[L.length-1].unit_price||0):0};
+}
+// v62: استرجاع كمية صادر محذوف كطبقة تكلفة — بتاريخ إذن الوارد الأصلي (مطابقة بالسعر) مش بتاريخ يوم الحذف
+async function restoreIssuedLayer(mv){
+  if(!mv||!(+mv.qty>0)||!(+mv.fifo_cost>0)) return;
+  const price=mv.fifo_cost/mv.qty;
+  let dt=mv.created_at||null;
+  try{
+    const {data:recs}=await sb.from(MOV_READ).select('created_at,unit_price').eq('item_id',mv.item_id).eq('type','وارد');
+    const sorted=(recs||[]).slice().sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+    const match=sorted.find(r=>Math.abs((+r.unit_price||0)-price)<0.01)||sorted[0];
+    if(match&&match.created_at) dt=match.created_at;
+  }catch(e){}
+  await addFIFOLayer(mv.item_id,null,mv.qty,price,mv.project_id,dt);
+}
 // كمية طبقات التكلفة المتاحة في المخزن + المتوسط المرجح
 async function fifoInfo(item_id,project_id){
   {const {data:fi,error:fe}=await sb.rpc('fifo_info',{p_item:item_id,p_project:project_id||null});
@@ -2314,9 +2347,10 @@ async function fifoInfo(item_id,project_id){
   const val=L.reduce((a,l)=>a+l.qty_remaining*l.unit_price,0);
   return {qty, avg:qty>0?val/qty:0, last:L.length?L[L.length-1].unit_price:0};
 }
-async function addFIFOLayer(item_id, movement_id, qty, unit_price, project_id){
-  // طبقة تكلفة جديدة (وارد / تحويل وارد / مرتجع للمخزن) داخل مخزن معيّن
+async function addFIFOLayer(item_id, movement_id, qty, unit_price, project_id, layer_date){
+  // طبقة تكلفة جديدة (وارد / تحويل وارد / مرتجع للمخزن) داخل مخزن معيّن — v62: التاريخ = تاريخ إذن الوارد مش وقت التسجيل
   const row={item_id, movement_id, qty_original:qty, qty_remaining:qty, unit_price, project_id:project_id||null};
+  if(layer_date) row.layer_date=layer_date;
   let {error}=await sb.from('fifo_layers').insert(row);
   if(error&&/project_id/.test(error.message||'')){delete row.project_id;({error}=await sb.from('fifo_layers').insert(row));}
   if(error) console.warn('FIFO layer error',error.message);
@@ -2660,14 +2694,20 @@ async function saveBulkMovements(){
   if(editDocMode){
     if(type!=='وارد'){toast('وضع التعديل متاح لإذون الوارد فقط','error');return;}
     if(pricingOnly()&&validRows.some(r=>!r._movId)){toast('وضع التسعير بيحدّث أسعار الأصناف الموجودة بس — إضافة أصناف جديدة للمدير فقط','error');return;}
-    let updated=0;
+    let updated=0;let fixedIssuesTotal=0;
     for(const row of validRows){
       if(!row._movId) continue; // v57: الصفوف الجديدة بتتسجل تحت كإدراج على نفس الإذن
       const price=parseFloat(row.price)||0;
       const qty=parseFloat(row.qty)||0;
+      // v62: السعر والكمية عن طريق price_receipt — بيحدّث طبقة التكلفة نفسها (مش بيضيف طبقة مكررة) وبيصلّح الصادر اللي اتسجل بصفر
+      let usedRpc=false;
+      {
+        const {data:pr,error:prErr}=await sb.rpc('price_receipt',{p_movement_id:row._movId,p_price:price,p_qty:qty});
+        if(!prErr){ usedRpc=true; fixedIssuesTotal+=(pr&&pr.fixed_issues)||0; }
+        else if(!/price_receipt|Could not find the function|schema cache/i.test(prErr.message||'')){ toast('خطأ في تسعير الإذن: '+prErr.message,'error');return; }
+      }
       const {error}=await sb.from('movements').update({
-        unit_price:price,
-        qty,
+        ...(usedRpc?{}:{unit_price:price,qty}),
         supplier:docSupplier,
         vendor_id:docVendorId,
         max_qty:parseFloat(row.max_qty)||0,
@@ -2676,12 +2716,13 @@ async function saveBulkMovements(){
         po_id:parseInt(row.po_id)||null
       }).eq('id',row._movId);
       if(error){toast('خطأ في تحديث الإذن: '+error.message+schemaHint(error.message),'error');return;}
-      if(price>0&&!row._hasFifo){
-        await addFIFOLayer(parseInt(row.item_id), row._movId, qty, price, project_id);
+      if(!usedRpc&&price>0&&!row._hasFifo){
+        await addFIFOLayer(parseInt(row.item_id), row._movId, qty, price, project_id, editDocCreatedAt||null);
         await fillShortIssues(parseInt(row.item_id), project_id);
       }
       updated++;
     }
+    if(fixedIssuesTotal>0) toast('✅ اتصلحت تكلفة '+fixedIssuesTotal+' حركة صادر كانت مسجلة بتكلفة صفر','success');
     // v57: صفوف اتضافت أثناء التعديل — بتتسجل كحركات جديدة على نفس الإذن (كانت بتتجاهل بصمت قبل كده)
     let added=0;const insertedIds=[];
     const freshRows=validRows.filter(r=>!r._movId);
@@ -2707,7 +2748,7 @@ async function saveBulkMovements(){
         added=freshRows.length;
         (insA||[]).forEach(m=>insertedIds.push(String(m.id)));
         for(const mov of (insA||[])){
-          if(mov.unit_price>0){await addFIFOLayer(mov.item_id,mov.id,mov.qty,mov.unit_price,mov.project_id);await fillShortIssues(mov.item_id,mov.project_id);}
+          if(mov.unit_price>0){await addFIFOLayer(mov.item_id,mov.id,mov.qty,mov.unit_price,mov.project_id,mov.created_at||null);await fillShortIssues(mov.item_id,mov.project_id);}
         }
         const poUpd={};
         freshRows.forEach(row=>{if(row.po_id){const p=parseInt(row.po_id);poUpd[p]=(poUpd[p]||0)+(parseFloat(row.qty)||0);}});
@@ -2800,7 +2841,14 @@ async function saveBulkMovements(){
           errors.push(`الصنف "${row.item_name}": رصيد المخزن (${currentBalance}) لا يكفي (${qty})`);
           continue;
         }
-        const info=await fifoInfo(itemId,project_id);
+        // v62: الرصيد بتاريخ الإذن نفسه لازم يكفي (وارد بتاريخ بعد الصرف مابيتحسبش)
+        const issueDate=bulk_date||new Date().toISOString().slice(0,10);
+        const asOf=await whQtyAsOf(itemId,project_id,issueDate);
+        if(asOf!==null && qty>asOf+0.000001){
+          errors.push(`الصنف "${row.item_name}": مفيش رصيد كفي بتاريخ الإذن (${issueDate}) — المتاح (${asOf}) والمطلوب (${qty}). سجّل إذن الوارد بتاريخه الصحيح الأول`);
+          continue;
+        }
+        const info=await fifoInfoAsOf(itemId,project_id,issueDate);
         if(info.qty<qty&&!confirm(`الصنف "${row.item_name}": جزء من الكمية ملوش سعر تكلفة في المخزن ده، هيتسجل بتكلفة صفر مؤقتاً للجزء ده، وبتتصلّح لما تسعّر الوارد.\nتكمّل؟`)){
           errors.push(`الصنف "${row.item_name}": اتلغى بناءً على طلبك`);continue;
         }
@@ -2864,7 +2912,7 @@ async function saveBulkMovements(){
   
   if(!toInsert.length){toast('⚠️ مفيش حاجة اتسجلت: '+(errors[0]||''),'error');errors.forEach(e=>console.warn(e));return;}
   // 1) الصرف/التحويل-خارج: ذري في قاعدة البيانات (أقدم طبقة الأول + الحركة معاً)
-  const dropSet=new Set();let rpcDone=0,shortNotes=[];
+  const dropSet=new Set();let rpcDone=0,shortNotes=[];const shortItems=[];
   for(const m of toInsert.filter(x=>x._rpc)){
     const inLeg=toInsert.find(x=>x._link===m);
     const r=await issueFIFOAtomic(m,inLeg);
@@ -2873,13 +2921,14 @@ async function saveBulkMovements(){
       const cons=await consumeFIFO(m.item_id,m.qty,m.project_id);
       m.fifo_cost=calcFIFOCost(cons)||null;m.unit_price=m.qty>0?calcFIFOCost(cons)/m.qty:0;m._rpc=false;
       shortNotes.push('legacy');
+      {const _it=allItems.find(x=>String(x.id)===String(m.item_id));const _nm=_it?_it.name:String(m.item_id);if(!shortItems.includes(_nm))shortItems.push(_nm);}
     } else if(r.error){
       errors.push('فشل الصرف (اتلغى بالكامل ومفيش حاجة اتخصمت): '+r.error);
       dropSet.add(m);
     } else {
       const d=r.data||{};
       m.unit_price=d.unit_price||0;m.fifo_cost=d.fifo_cost||null;m._done=true;if(inLeg)inLeg._done=true;rpcDone++;
-      if(d.short_qty>0)shortNotes.push(d.short_qty);
+      if(d.short_qty>0){shortNotes.push(d.short_qty);const _it=allItems.find(x=>String(x.id)===String(m.item_id));const _nm=_it?_it.name:String(m.item_id);if(!shortItems.includes(_nm))shortItems.push(_nm);}
     }
   }
   toInsert.forEach(m=>{if(m._link&&(dropSet.has(m._link)))dropSet.add(m);if(m._link&&!dropSet.has(m)){m.unit_price=m._link.unit_price||0;}});
@@ -2896,14 +2945,14 @@ async function saveBulkMovements(){
     insertedMovs=ins||[];
   }
   if(shortNotes.some(x=>x!=='legacy')){
-    toast('⚠️ جزء من الكمية المصروفة ملهوش سعر وارد لسه (اتسجل بتكلفة صفر مؤقتاً). أول ما تسعّر الوارد، التكلفة بتتصلّح تلقائياً.','warning');
+    toast('⚠️ '+(shortItems.length?('الأصناف دي اتسجل جزء من كميتها بتكلفة صفر مؤقتاً (ملهاش سعر وارد لسه): '+shortItems.join('، ')+'. '):'')+'أول ما تسعّر الوارد، التكلفة بتتصلّح تلقائياً.','warning');
   }
   
   // Add FIFO layers for وارد movements
   if(insertedMovs){
     for(const mov of insertedMovs){
       if(isInMov(mov)&&mov.unit_price>0){
-        await addFIFOLayer(mov.item_id, mov.id, mov.qty, mov.unit_price, mov.project_id);
+        await addFIFOLayer(mov.item_id, mov.id, mov.qty, mov.unit_price, mov.project_id, mov.created_at||null);
         await fillShortIssues(mov.item_id, mov.project_id);
       }
     }
@@ -2975,7 +3024,7 @@ async function deleteMov(id){
   const {error}=await sb.from('movements').delete().eq('id',id);
   if(error){toast('خطأ في الحذف: '+error.message,'error');return;}
   if(!inflow&&mv.fifo_cost>0&&mv.qty>0){
-    await addFIFOLayer(mv.item_id,null,mv.qty,mv.fifo_cost/mv.qty,mv.project_id);
+    await restoreIssuedLayer(mv); // v62: الاسترجاع بتاريخ الوارد الأصلي مش بتاريخ اليوم
   }
   toast('تم حذف الحركة ✅','success');
   await loadMovements();
@@ -8872,7 +8921,7 @@ async function deleteWarehouseDoc(docNum,type){
   }
   // 3) give the issued quantities back to stock (cost layer)
   for(const m of rows.filter(x=>!isInMov(x)&&(+x.fifo_cost||0)>0&&(+x.qty||0)>0)){
-    await addFIFOLayer(m.item_id,null,m.qty,m.fifo_cost/m.qty,m.project_id);
+    await restoreIssuedLayer(m); // v62: الاسترجاع بتاريخ الوارد الأصلي مش بتاريخ اليوم
   }
   // 4) purchase-order received qty and receipt totals
   const poQ={}; rows.filter(m=>m.po_id&&m.type==='وارد').forEach(m=>{poQ[m.po_id]=(poQ[m.po_id]||0)+(+m.qty||0);});
