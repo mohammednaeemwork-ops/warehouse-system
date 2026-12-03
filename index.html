@@ -2059,6 +2059,7 @@ async function deleteCC(id){
 // BULK MOVEMENT
 function updateBulkType(){
   const type=document.getElementById('bulk-type').value;
+  const leb=document.getElementById('bulk-load-edit-btn'); if(leb) leb.innerHTML=type==='وارد'?'🔄 تحميل إذن وارد للتعديل (إضافة سعر)':'🔄 تحميل إذن '+type+' <span style="font-size:11px;opacity:.75">(التعديل المباشر للوارد فقط)</span>'; // v61
   const isIn=type==='وارد';
   const isOut=type==='صادر';
   const isRet=type==='مرتجع';
@@ -2645,10 +2646,12 @@ async function saveBulkMovements(){
   if(!validRows.length){toast('أضف أصناف أولاً','error');return;}
 
   if(!editDocMode&&doc_number){
-    const {data:existing}=await sb.from(MOV_READ).select('id').eq('doc_number',doc_number).limit(1);
-    if(existing&&existing.length){
-      const proceed=confirm('رقم المستند "'+doc_number+'" مسجل قبل كده على إذن موجود.\nلو عايز تعدّل عليه استخدم زرار "تحميل إذن وارد للتعديل" بدل الحفظ العادي.\n\nتضغط "موافق" لتسجيله برضه كإذن جديد منفصل، أو "إلغاء" للرجوع.');
-      if(!proceed) return;
+    // v60: التكرار بيتقاس على نفس نوع الإذن بس (زي معاينة الاستيراد) — صادر مابيتعارضش مع وارد بنفس الرقم
+    const {data:existing}=await sb.from(MOV_READ).select('id,type,move_kind').eq('doc_number',doc_number).limit(50);
+    const sameType=(existing||[]).some(m=>isTransType?(m.move_kind==='تحويل'):(m.type===type&&m.move_kind!=='تحويل'));
+    if(sameType){
+      const proceed=confirm('رقم المستند "'+doc_number+'" مسجل قبل كده على إذن '+type+' موجود.\nلو عايز تعدّل عليه استخدم زرار "تحميل إذن وارد للتعديل" بدل الحفظ العادي.\n\nتضغط "موافق" لتسجيله برضه كإذن جديد منفصل، أو "إلغاء" للرجوع.');
+      if(!proceed){toast('اتلغى الحفظ: رقم المستند "'+doc_number+'" مسجل قبل كده','error');return;}
     }
   }
 
@@ -7449,9 +7452,24 @@ async function loadDocForEdit(explicitDocNum){
   const docNum=explicitDocNum||document.getElementById('bulk-doc')?.value.trim();
   if(!docNum){toast('اكتب رقم المستند في الحقل فوق الأول','error');return;}
   document.getElementById('bulk-doc').value=docNum;
+  // v61: التحميل بيحترم النوع المختار فوق — التعديل المباشر لإذون الوارد بس، وممنوع يحمّل وارد وانت مختار نوع تاني
+  const kindOf=m=>m.move_kind==='تحويل'?'تحويل':m.type;
+  const selType=document.getElementById('bulk-type')?.value||'وارد';
+  if(selType!=='وارد'){
+    const {data:anyT}=await sb.from(MOV_READ).select('type,move_kind').eq('doc_number',docNum).limit(50);
+    const kinds=[...new Set((anyT||[]).map(kindOf))];
+    let msg='التعديل المباشر متاح لإذون الوارد بس — إذن '+selType+' مابيتعدلش مباشرة عشان ميبوّظش تكلفة المخزون. لو عايز تعدّله: احذفه من سجل الحركات (زرار 🗑️ الإذن) وسجّله من جديد.';
+    if(kinds.includes('وارد')&&!kinds.includes(selType)) msg='مفيش إذن '+selType+' بالرقم ده، لكن فيه إذن وارد بنفس الرقم — لو قصدك إذن الوارد اختار "وارد" من فوق الأول.\n\n'+msg;
+    toast(msg,'error');return;
+  }
   const {data,error}=await sb.from(MOV_READ).select('*,items(name,code,unit)').eq('doc_number',docNum).eq('type','وارد').order('id',{ascending:true});
   if(error){toast('خطأ: '+error.message,'error');return;}
-  if(!data||!data.length){toast('مفيش إذن وارد بالرقم ده','error');return;}
+  if(!data||!data.length){
+    const {data:anyT}=await sb.from(MOV_READ).select('type,move_kind').eq('doc_number',docNum).limit(50);
+    const kinds=[...new Set((anyT||[]).map(kindOf))].filter(k=>k!=='وارد');
+    toast(kinds.length?('الرقم ده مسجل كإذن '+kinds.join('، ')+' مش وارد — التعديل المباشر لإذون الوارد بس. لو عايز تعدّل إذن '+kinds[0]+': احذفه من سجل الحركات وسجّله من جديد.'):'مفيش إذن وارد بالرقم ده','error');
+    return;
+  }
 
   document.getElementById('bulk-type').value='وارد';
   if(data[0].project_id) document.getElementById('bulk-project').value=data[0].project_id;
@@ -8748,8 +8766,8 @@ async function runRecImport(){
       const g=G[gi]; cap=[];
       if(btn) btn.textContent='جاري التسجيل... '+(gi+1)+' من '+G.length;
       clearBulkRows();
+      if(T!=='تحويل') document.getElementById('bulk-project').value=g.project.id; // v60: المشروع قبل الرسم عشان مركز التكلفة المستورد مايتمسحش
       bulkRows=g.rows.map(r=>{const c={};Object.keys(r).forEach(k=>{if(k[0]!=='_')c[k]=r[k];});return c;}); renderBulkRows();
-      if(T!=='تحويل') document.getElementById('bulk-project').value=g.project.id;
       document.getElementById('bulk-date').value=g.date||'';
       if(T==='وارد'){ const sup=document.getElementById('bulk-supplier'); if(sup){ sup.value=g.vendor.id; sup.dispatchEvent(new Event('change',{bubbles:true})); } }
       if(T==='مرتجع'){ const rk=document.getElementById('bulk-return-kind'); if(rk) rk.value='للمخزن'; }
