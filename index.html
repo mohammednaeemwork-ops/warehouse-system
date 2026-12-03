@@ -1959,6 +1959,7 @@ async function saveProject(){
   if(!name){toast('أدخل اسم المشروع','error');return;}
   const payload={code,name,warehouse_name}; if(projKindSupported()) payload.kind=_pendingKind||'مشروع';
   else if(_pendingKind==='عام'){toast('لازم تشغّل ملف SQL الخطوة 9 الأول','error');return;}
+  { const dc=dupCheck(allProjects,{code:code,name:name,selfId:editProjectId,kind:'مشروع'}); if(dc){ if(dc.block){toast(dc.block,'error');return;} if(!confirm(dc.warn))return; } }
   const {error}=editProjectId?await sb.from('projects').update(payload).eq('id',editProjectId):await sb.from('projects').insert(payload);
   if(error){toast('خطأ: '+error.message,'error');return;}
   toast(editProjectId?'تم التعديل ✅':'تم إضافة المشروع ✅','success');
@@ -1967,9 +1968,9 @@ async function saveProject(){
 async function deleteProject(id){
   if(!needPerm('coding','delete'))return;
   const {count}=await sb.from(MOV_READ).select('id',{count:'exact',head:true}).eq('project_id',id);
+  if((count||0)>0){toast('ممنوع الحذف: المشروع ده مربوط بـ '+count+' حركة مسجلة.','error');return;}
   const {count:poCount}=await sb.from('purchase_orders').select('id',{count:'exact',head:true}).eq('project_id',id);
-  const total=(count||0)+(poCount||0);
-  const warn=total>0?`\n\n⚠️ تنبيه: المشروع ده مربوط بـ ${total} حركة/طلب توريد. حذفه ممكن يبوّظ سجلات قديمة.`:'';
+  const warn=poCount>0?`\n\n⚠️ تنبيه: المشروع ده مربوط بـ ${poCount||0} طلب توريد. حذفه ممكن يبوّظ سجلات قديمة.`:'';
   if(!confirm('حذف هذا المشروع؟'+warn))return;
   const {error}=await sb.from('projects').delete().eq('id',id);
   if(error){toast('تعذّر الحذف: '+error.message,'error');return;}
@@ -2032,6 +2033,7 @@ async function saveCC(){
   const level=parseInt(document.getElementById('cc-level').value)||1;
   const parent_id=level===2?(parseInt(document.getElementById('cc-parent').value)||null):null;
   if(!name){toast('أدخل اسم مركز التكلفة','error');return;}
+  { const dc=dupCheck(allCostCenters,{code:code,name:name,selfId:editCCId,kind:'مركز تكلفة',scope:function(x){ return (x.level||1)===level&&String(x.project_id||'')===String(project_id||'')&&(level!==2||String(x.parent_id||'')===String(parent_id||'')); }}); if(dc){ if(dc.block){toast(dc.block,'error');return;} if(!confirm(dc.warn))return; } }
   if(level===2&&!parent_id){toast('اختر مركز التكلفة 1 التابع له','error');return;}
   const payload={code,name,project_id,level,parent_id};
   const {error}=editCCId?await sb.from('cost_centers').update(payload).eq('id',editCCId):await sb.from('cost_centers').insert(payload);
@@ -2043,9 +2045,11 @@ async function saveCC(){
 async function deleteCC(id){
   if(!needPerm('coding','delete'))return;
   const {count}=await sb.from(MOV_READ).select('id',{count:'exact',head:true}).eq('cost_center_id',id);
+  const {count:count2}=await sb.from(MOV_READ).select('id',{count:'exact',head:true}).eq('cost_center2_id',id);
+  const movTotal=(count||0)+(count2||0);
+  if(movTotal>0){toast('ممنوع الحذف: مركز التكلفة ده مربوط بـ '+movTotal+' حركة مسجلة.','error');return;}
   const {count:childCount}=await sb.from('cost_centers').select('id',{count:'exact',head:true}).eq('parent_id',id);
-  const total=(count||0)+(childCount||0);
-  const warn=total>0?`\n\n⚠️ تنبيه: مركز التكلفة ده مربوط بـ ${count||0} حركة و${childCount||0} مركز فرعي. حذفه ممكن يبوّظ سجلات قديمة.`:'';
+  const warn=childCount>0?`\n\n⚠️ تنبيه: مركز التكلفة ده متفرع منه ${childCount||0} مركز مستوى 2. حذفه ممكن يبوّظ سجلات قديمة.`:'';
   if(!confirm('حذف مركز التكلفة؟'+warn))return;
   const {error}=await sb.from('cost_centers').delete().eq('id',id);
   if(error){toast('تعذّر الحذف: '+error.message,'error');return;}
@@ -3211,7 +3215,29 @@ async function saveCustodyBatch(){
 }
 
 // ===== CUSTODY EXCEL: template download + import =====
-function normAr(x){return String(x==null?'':x).replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim().toLowerCase();}
+function normAr(x){return String(x==null?'':x)
+  .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g,'') // حروف مخفية بتيجي من النسخ (ZWNJ/ZWJ/علامات اتجاه/BOM)
+  .replace(/ک/g,'ك').replace(/ی/g,'ي') // ك و ي الفارسية/الأوردو
+  .replace(/[٠-٩۰-۹]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹'.indexOf(d)%10);}) // أرقام عربية/فارسية
+  .replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+  .replace(/\s+/g,' ').trim().toLowerCase();}
+// v59: فحص تكرار موحد لشاشات التكويد — الكود المكرر ممنوع، والاسم المتطابق أو المتشابه (أول كلمتين) تحذير
+function first2Words(n){return normAr(n).split(' ').filter(Boolean).slice(0,2).join(' ');}
+function dupCheck(list,o){ // o: {code,name,selfId,kind,scope?}
+  const L=o.scope?list.filter(o.scope):list;
+  const selfId=String(o.selfId==null?'':o.selfId), notSelf=function(x){return String(x.id)!==selfId;};
+  const code=normAr(o.code), name=normAr(o.name);
+  if(code){ const c=L.find(function(x){return notSelf(x)&&normAr(x.code||'')===code;});
+    if(c) return {block:'ممنوع التكرار: فيه '+o.kind+' متسجل بنفس الكود — "'+(c.name||'')+'" ('+(c.code||'')+'). لو عايز تعدّله افتحه من الجدول بدل ما تعمل نسخة تانية.'}; }
+  if(name){
+    const same=L.filter(function(x){return notSelf(x)&&normAr(x.name||'')===name;});
+    if(same.length) return {warn:'⚠️ تنبيه تكرار: فيه '+o.kind+' متكود بنفس الاسم بالظبط:\n'+same.slice(0,4).map(function(c){return '- '+(c.name||'')+' ('+(c.code||'بدون كود')+')';}).join('\n')+'\n\nلو ده تكرار دوس إلغاء وراجع القديم. كمّل حفظ؟'};
+    const f2=first2Words(o.name);
+    if(f2.indexOf(' ')>=0){ const sim=L.filter(function(x){return notSelf(x)&&first2Words(x.name||'')===f2;});
+      if(sim.length) return {warn:'⚠️ فيه '+sim.length+' '+o.kind+' أول كلمتين من اسمهم زي "'+f2+'":\n'+sim.slice(0,4).map(function(c){return '- '+(c.name||'')+' ('+(c.code||'بدون كود')+')';}).join('\n')+(sim.length>4?'\n... و'+(sim.length-4)+' كمان':'')+'\n\nلو ده فعلا مختلف كمّل، ولو تكرار دوس إلغاء. كمّل حفظ؟'}; }
+  }
+  return null;
+}
 function stripCustodyPrefix(n){return String(n||'').replace(/^عهد[ةه]?\s*-?\s*/,'');}
 function escHtml(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
 function parseCustodyDate(v){
@@ -4876,15 +4902,15 @@ function normKeys(r0){const r={};Object.keys(r0).forEach(k=>{r[String(k).trim()]
 function pickField(r,names){for(const n of names){if(r[n]!==undefined&&String(r[n]).trim()!=='') return String(r[n]).trim();}return '';}
 function rowIsEmpty(r){return Object.values(r).every(v=>String(v).trim()==='');}
 function validateProjectsImport(rawRows,ctx){
-  const exName=new Set(ctx.projects.map(p=>normAr(p.name))), exCode=new Set(ctx.projects.map(p=>String(p.code||'').trim()).filter(Boolean));
+  const exName=new Set(ctx.projects.map(p=>normAr(p.name))), exCode=new Set(ctx.projects.map(p=>normAr(p.code||'')).filter(Boolean));
   const out=[], seenName=new Set(), seenCode=new Set();
   rawRows.forEach((r0,idx)=>{
     const r=normKeys(r0); if(rowIsEmpty(r)) return;
     const errs=[], code=pickField(r,['الكود','كود المشروع']), name=pickField(r,['اسم المشروع','المشروع','الاسم']), wh=pickField(r,['اسم المخزن','المخزن']);
     if(!name) errs.push('اسم المشروع ناقص');
     else { if(exName.has(normAr(name))) errs.push('المشروع موجود بالفعل'); if(seenName.has(normAr(name))) errs.push('مكرر في الملف'); }
-    if(code){ if(exCode.has(code)) errs.push('الكود موجود بالفعل'); if(seenCode.has(code)) errs.push('الكود مكرر في الملف'); }
-    if(name) seenName.add(normAr(name)); if(code) seenCode.add(code);
+    if(code){ const kc=normAr(code); if(exCode.has(kc)) errs.push('الكود موجود بالفعل'); if(seenCode.has(kc)) errs.push('الكود مكرر في الملف'); }
+    if(name) seenName.add(normAr(name)); if(code) seenCode.add(normAr(code));
     out.push({row:idx+2,errors:errs,ok:errs.length===0,code,name,warehouse_name:wh});
   });
   return out;
@@ -4896,7 +4922,7 @@ function parseCCLevel(v,hasParent){
 }
 function validateCCImport(rawRows,ctx){
   const projs=ctx.projects, ccs=ctx.costCenters, parsed=[];
-  const resolveProject=txt=>{const v=String(txt||'').trim(); if(!v) return projs.length===1?projs[0]:null; const n=normAr(v); return projs.find(p=>normAr(p.name)===n)||projs.find(p=>String(p.code||'').trim()===v)||null;};
+  const resolveProject=txt=>{const v=String(txt||'').trim(); if(!v) return projs.length===1?projs[0]:null; const n=normAr(v); return projs.find(p=>normAr(p.name)===n)||projs.find(p=>normAr(p.code||'')===normAr(v))||null;};
   rawRows.forEach((r0,idx)=>{
     const r=normKeys(r0); if(rowIsEmpty(r)) return;
     const errs=[], projTxt=pickField(r,['المشروع','اسم المشروع']), proj=resolveProject(projTxt);
@@ -4912,7 +4938,7 @@ function validateCCImport(rawRows,ctx){
   // مستوى 1: تكرار مع الموجود ومع الملف
   parsed.forEach((o,i)=>{
     if(o.level!==1||!o.project_id) return;
-    const ex=ccs.find(c=>(c.level||1)===1&&c.project_id===o.project_id&&((o.code&&String(c.code||'').trim()===o.code)||normAr(c.name)===normAr(o.name)));
+    const ex=ccs.find(c=>(c.level||1)===1&&c.project_id===o.project_id&&((o.code&&normAr(c.code||'')===normAr(o.code))||normAr(c.name)===normAr(o.name)));
     if(ex) o.errors.push('موجود بالفعل');
     const dup=parsed.slice(0,i).find(p=>p.level===1&&p.project_id===o.project_id&&((o.code&&p.code===o.code)||normAr(p.name)===normAr(o.name)));
     if(dup) o.errors.push('مكرر في الملف (سطر '+dup.row+')');
@@ -4927,7 +4953,7 @@ function validateCCImport(rawRows,ctx){
     else if(!exM.length&&!fileM.length) o.errors.push('مركز التكلفة 1 اللي بيتبعه مش موجود');
     else o.errors.push('اسم الأب مش واضح، اكتب الكود');
     if(o.parentExistingId||o.parentRow){
-      const exD=ccs.find(c=>c.level===2&&c.parent_id===o.parentExistingId&&o.parentExistingId&&((o.code&&String(c.code||'').trim()===o.code)||normAr(c.name)===normAr(o.name)));
+      const exD=ccs.find(c=>c.level===2&&c.parent_id===o.parentExistingId&&o.parentExistingId&&((o.code&&normAr(c.code||'')===normAr(o.code))||normAr(c.name)===normAr(o.name)));
       if(exD) o.errors.push('موجود بالفعل');
       const dup=parsed.slice(0,i).find(p=>p.level===2&&(p.parentExistingId?p.parentExistingId===o.parentExistingId:(p.parentRow&&p.parentRow===o.parentRow))&&((o.code&&p.code===o.code)||normAr(p.name)===normAr(o.name)));
       if(dup) o.errors.push('مكرر في الملف (سطر '+dup.row+')');
@@ -4937,17 +4963,17 @@ function validateCCImport(rawRows,ctx){
   return parsed;
 }
 function validateGroupsImport(rawRows,ctx){
-  const exCode=new Set(ctx.groups.map(g=>String(g.code||'').trim()).filter(Boolean)), exName=new Set(ctx.groups.map(g=>normAr(g.name)));
+  const exCode=new Set(ctx.groups.map(g=>normAr(g.code||'')).filter(Boolean)), exName=new Set(ctx.groups.map(g=>normAr(g.name)));
   const out=[], seenName=new Set(), seenCode=new Set();
   rawRows.forEach((r0,idx)=>{
     const r=normKeys(r0); if(rowIsEmpty(r)) return;
     const errs=[], code=pickField(r,['الكود','كود المجموعة']), name=pickField(r,['اسم المجموعة','الاسم','المجموعة']), accCodeTxt=pickField(r,['كود الحساب','كود حساب الشجرة','كود الحساب (12 رقم)']), accNameTxt=pickField(r,['اسم الحساب','اسم حساب الشجرة']), accTxt=accCodeTxt||pickField(r,['حساب الشجرة (اختياري)','حساب الشجرة','الحساب'])||accNameTxt;
     if(!name) errs.push('اسم المجموعة ناقص');
     else { if(exName.has(normAr(name))) errs.push('المجموعة موجودة بالفعل'); if(seenName.has(normAr(name))) errs.push('مكررة في الملف'); }
-    if(code){ if(exCode.has(code)) errs.push('الكود موجود بالفعل'); if(seenCode.has(code)) errs.push('الكود مكرر في الملف'); }
+    if(code){ const kc=normAr(code); if(exCode.has(kc)) errs.push('الكود موجود بالفعل'); if(seenCode.has(kc)) errs.push('الكود مكرر في الملف'); }
     const acc=accTxt?resolveAccountText(accTxt,ctx.accounts):null;  // الكود الأول، وبعدين الشكل الكامل زي الشجرة (اسم - كود أو كود - اسم)، وبعدين الاسم لوحده
     if(accTxt&&!acc) errs.push('الحساب مش مطابق لأي حساب في الشجرة');
-    if(name) seenName.add(normAr(name)); if(code) seenCode.add(code);
+    if(name) seenName.add(normAr(name)); if(code) seenCode.add(normAr(code));
     out.push({row:idx+2,errors:errs,ok:errs.length===0,code,name,account_code:acc?acc.account_code:null,account_label:acc?(acc.account_code+' - '+acc.account_name):accTxt});
   });
   return out;
@@ -5046,31 +5072,31 @@ function codingFindSheet(wb,names){
   return null;
 }
 function validateItemsImport(rawRows,ctx){
-  const exCode=new Set(ctx.items.map(i=>String(i.code||'').trim().toLowerCase()).filter(Boolean));
+  const exCode=new Set(ctx.items.map(i=>normAr(i.code||'')).filter(Boolean));
   const gByCode=new Map(), gByName=new Map();
-  ctx.groups.forEach(g=>{ if(g.code) gByCode.set(String(g.code).trim().toLowerCase(),g); gByName.set(normAr(g.name),g); });
+  ctx.groups.forEach(g=>{ if(g.code) gByCode.set(normAr(g.code),g); gByName.set(normAr(g.name),g); });
   const seen=new Set(), out=[];
   rawRows.forEach((r0,idx)=>{
     const r=normKeys(r0); if(rowIsEmpty(r)) return;
     const errs=[], code=pickField(r,['كود الصنف','الكود']), name=pickField(r,['اسم الصنف','الاسم','الصنف']),
       unit=pickField(r,['الوحدة'])||'وحدة', minTxt=pickField(r,['حد أدنى','الحد الأدنى','الحد الادنى']),
       gTxt=pickField(r,['كود المجموعة','المجموعة','اسم المجموعة']);
-    if(!code) errs.push('كود الصنف ناقص'); else { const k=code.toLowerCase(); if(exCode.has(k)) errs.push('الكود موجود بالفعل'); if(seen.has(k)) errs.push('الكود مكرر في الملف'); seen.add(k); }
+    if(!code) errs.push('كود الصنف ناقص'); else { const k=normAr(code); if(exCode.has(k)) errs.push('الكود موجود بالفعل'); if(seen.has(k)) errs.push('الكود مكرر في الملف'); seen.add(k); }
     if(!name) errs.push('اسم الصنف ناقص');
     const min=minTxt===''?0:parseFloat(String(minTxt).replace(',','.')); if(minTxt!==''&&isNaN(min)) errs.push('الحد الأدنى مش رقم');
-    let g=null; if(!gTxt) errs.push('المجموعة ناقصة'); else { g=gByCode.get(gTxt.toLowerCase())||gByName.get(normAr(gTxt))||null; if(!g) errs.push('المجموعة "'+gTxt+'" مش موجودة (في الملف أو في النظام)'); }
+    let g=null; if(!gTxt) errs.push('المجموعة ناقصة'); else { g=gByCode.get(normAr(gTxt))||gByName.get(normAr(gTxt))||null; if(!g) errs.push('المجموعة "'+gTxt+'" مش موجودة (في الملف أو في النظام)'); }
     out.push({row:idx+2,errors:errs,ok:errs.length===0,code,name,unit,min_qty:isNaN(min)?0:min,group_id:g?g.id:null,group_label:gTxt});
   });
   return out;
 }
 function validateVendorsImport(rawRows,ctx){
-  const exCode=new Set(ctx.vendors.map(v=>String(v.code||'').trim().toLowerCase()).filter(Boolean));
+  const exCode=new Set(ctx.vendors.map(v=>normAr(v.code||'')).filter(Boolean));
   const seen=new Set(), out=[];
   rawRows.forEach((r0,idx)=>{
     const r=normKeys(r0); if(rowIsEmpty(r)) return;
     const errs=[], code=pickField(r,['الكود','كود']), name=pickField(r,['الاسم','اسم','اسم الطرف']), type='مورد',
       phone=pickField(r,['التليفون','الهاتف','تليفون','رقم التليفون']), notes=pickField(r,['ملاحظات','ملاحظة']);
-    if(!code) errs.push('الكود ناقص'); else { const k=code.toLowerCase(); if(exCode.has(k)) errs.push('الكود موجود بالفعل'); if(seen.has(k)) errs.push('الكود مكرر في الملف'); seen.add(k); }
+    if(!code) errs.push('الكود ناقص'); else { const k=normAr(code); if(exCode.has(k)) errs.push('الكود موجود بالفعل'); if(seen.has(k)) errs.push('الكود مكرر في الملف'); seen.add(k); }
     if(!name) errs.push('الاسم ناقص');
     out.push({row:idx+2,errors:errs,ok:errs.length===0,code,name,type:type||'',phone,notes});
   });
@@ -5095,7 +5121,7 @@ async function codingHandleFile(input){
     await Promise.all([loadItems(),loadVendors(),loadGroups(),loadProjects(),loadCostCenters()]);
     const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
     const raw={}; let found=0;
-    Object.keys(CODING_SHEETS).forEach(k=>{ const n=codingFindSheet(wb,CODING_SHEETS[k]); if(n){ raw[k]=XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:'',raw:false}); found++; } });
+    Object.keys(CODING_SHEETS).forEach(k=>{ const n=codingFindSheet(wb,CODING_SHEETS[k]); if(n){ raw[k]=XLSX.utils.sheet_to_json(wb.Sheets[n],{defval:'',raw:true}); found++; } });
     if(!found){ toast('ملقتش أي شيت باسم: المشاريع / مراكز التكلفة / المجموعات / الأصناف / الأطراف. نزّل الـ Template','error'); input.value=''; return; }
     codingImp.raw=raw; codingImp.res=await codingValidateAll(raw,true);
     codingRenderPreview();
@@ -6193,6 +6219,7 @@ async function saveGroup(){
   const account_code=document.getElementById('gm-account')?.value||null;
   if(!name){toast('أدخل اسم المجموعة','error');return;}
   if(!account_code){toast('اختر الحساب من شجرة الحسابات (إجباري)','error');return;}
+  { const dc=dupCheck(allGroups,{code:code,name:name,selfId:editGroupId,kind:'مجموعة'}); if(dc){ if(dc.block){toast(dc.block,'error');return;} if(!confirm(dc.warn))return; } }
   const {error}=editGroupId?await sb.from('groups').update({code,name,account_code}).eq('id',editGroupId):await sb.from('groups').insert({code,name,account_code});
   if(error){toast('خطأ: '+error.message,'error');return;}
   toast('تم الحفظ ✅','success');closeModal('group-modal');await loadGroups();populateSelects();
@@ -6277,6 +6304,7 @@ async function saveItem(){
   const name=document.getElementById('im-name').value.trim();
   if(!code){toast('أدخل كود الصنف','error');return;}
   if(!name){toast('أدخل اسم الصنف','error');return;}
+  { const dc=dupCheck(allItems,{code:code,name:name,selfId:editItemId,kind:'صنف'}); if(dc){ if(dc.block){toast(dc.block,'error');return;} if(!confirm(dc.warn))return; } }
   const group_id=parseInt(document.getElementById('im-group').value)||null;
   const cost_center=document.getElementById('im-cost').value||null;
   const unit=document.getElementById('im-unit').value.trim()||'وحدة';
@@ -6290,9 +6318,9 @@ async function saveItem(){
 async function deleteItem(id){
   if(!needPerm('coding','delete'))return;
   const {count}=await sb.from(MOV_READ).select('id',{count:'exact',head:true}).eq('item_id',id);
+  if((count||0)>0){toast('ممنوع الحذف: الصنف ده مربوط بـ '+count+' حركة مسجلة. لو مش عايزه يظهر في الاختيارات قول للدعم','error');return;}
   const {count:poCount}=await sb.from('purchase_orders').select('id',{count:'exact',head:true}).eq('item_id',id);
-  const total=(count||0)+(poCount||0);
-  const warn=total>0?`\n\n⚠️ تنبيه: الصنف ده مربوط بـ ${count||0} حركة و${poCount||0} طلب توريد. حذفه ممكن يبوّظ سجلات قديمة ويظهر "-" مكان اسمه في التقارير.`:'';
+  const warn=poCount>0?`\n\n⚠️ تنبيه: الصنف ده مربوط بـ ${poCount||0} طلب توريد. حذفه ممكن يبوّظ سجلات قديمة.`:'';
   if(!confirm('حذف هذا الصنف؟'+warn))return;
   const {error}=await sb.from('items').delete().eq('id',id);
   if(error){toast('تعذّر الحذف: '+error.message,'error');return;}
@@ -6869,6 +6897,7 @@ async function saveVendor(){
   const notes=document.getElementById('vm-notes').value.trim();
   const type=document.getElementById('vm-type').value;
   if(!name){toast('أدخل الاسم','error');return;}
+  { const dc=dupCheck(allVendors,{code:code,name:name,selfId:editVendorId,kind:'طرف'}); if(dc){ if(dc.block){toast(dc.block,'error');return;} if(!confirm(dc.warn))return; } }
   const payload={code:code||null,name,type,phone:phone||null,notes:notes||null};
   const {error}=editVendorId?await sb.from('vendors').update(payload).eq('id',editVendorId):await sb.from('vendors').insert(payload);
   if(error){toast('خطأ: '+error.message,'error');return;}
@@ -6877,6 +6906,8 @@ async function saveVendor(){
 }
 async function deleteVendor(id){
   if(!needPerm('coding','delete'))return;
+  const {count:movCount}=await sb.from(MOV_READ).select('id',{count:'exact',head:true}).eq('vendor_id',id);
+  if((movCount||0)>0){toast('ممنوع الحذف: الطرف ده مربوط بـ '+movCount+' حركة مسجلة.','error');return;}
   const {count:poCount}=await sb.from('purchase_orders').select('id',{count:'exact',head:true}).eq('vendor_id',id);
   const {count:pqCount}=await sb.from('price_quotes').select('id',{count:'exact',head:true}).eq('vendor_id',id);
   const total=(poCount||0)+(pqCount||0);
@@ -8639,7 +8670,7 @@ importFromExcel=function(e){
         const date=xlDateISO(r[0])||lastDate; if(xlDateISO(r[0])) lastDate=date;
         let g=doc?groups.find(x=>x.doc===doc):null; if(!g){ g={doc,proj,date,sup:'',rows:[],bad:[],errs:[]}; groups.push(g); }
         const line=idx+2;
-        const item=allItems.find(x=>(code&&x.code===code)||(name&&x.name===name));
+        const item=allItems.find(x=>(code&&_norm(x.code)===_norm(code))||(name&&_norm(x.name)===_norm(name)));
         const row={item_id:item?.id||'',item_name:item?.name||name,item_code:item?.code||code,qty:r[5+o]||'',unit:item?.unit||'',_line:line};
         if(!item){ g.bad.push(line); if(!isIn){ g.errs.push('سطر '+line+': الصنف مش موجود'); } }
         if(isIn){
@@ -8676,9 +8707,9 @@ importFromExcel=function(e){
         } else if(!isTrans){
           g.rows.forEach(r=>{
             const c1=findCC1(r._cc1txt,g.project?.id); const c2=findCC2(r._cc2txt,c1);
-            if(!c1) g.errs.push('سطر '+r._line+': مركز التكلفة 1 "'+(r._cc1txt||'فاضي')+'" مش موجود في المشروع');
+            if(!c1){ const asL2=allCostCenters.find(c=>(c.level||1)===2&&(!g.project||String(c.project_id)===String(g.project.id))&&(_norm(c.name)===_norm(r._cc1txt)||(c.code&&_norm(c.code)===_norm(r._cc1txt)))); g.errs.push('سطر '+r._line+': مركز التكلفة 1 "'+(r._cc1txt||'فاضي')+'" '+(asL2?'موجود بس كمركز مستوى 2 — حطّه في عمود "مركز تكلفة 2" واكتب المركز الرئيسي التابع له في عمود مركز تكلفة 1':'مش موجود في المشروع')); }
             r.cost_center_id=c1?.id||''; r.cost_center2_id=c2?.id||'';
-            if(c1&&String(r._cc2txt||'').trim()&&!c2) g.errs.push('سطر '+r._line+': مركز التكلفة 2 "'+r._cc2txt+'" مش موجود تحت '+c1.name);
+            if(c1&&String(r._cc2txt||'').trim()&&!c2){ const asL1=allCostCenters.find(c=>(c.level||1)===1&&(!g.project||String(c.project_id)===String(g.project.id))&&(_norm(c.name)===_norm(r._cc2txt)||(c.code&&_norm(c.code)===_norm(r._cc2txt)))); g.errs.push('سطر '+r._line+': مركز التكلفة 2 "'+r._cc2txt+'" '+(asL1?'ده مركز مستوى 1 — حطّه في عمود "مركز تكلفة 1" وسيب عمود 2 فاضي':'مش موجود تحت '+c1.name)); }
             const ccE=c2||c1; const bp=ccE?ccProject(ccE.id):null;
             if(bp){
               const mi=masterItemsOf(bp); const m=resolveMasterItem(r._boqtxt,mi);
