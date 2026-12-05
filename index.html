@@ -1250,7 +1250,7 @@ document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // AUTO-UPDATE CHECK FOR CONTENT CHANGES
 // APP_VERSION must be bumped (and version.json updated to match) every time index.html is redeployed.
-const APP_VERSION='2026.08.27.19'; // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
+const APP_VERSION='2026.08.27.19'; // v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -2487,12 +2487,14 @@ async function printByDocNumber(){
   const isIn=type==='وارد';
 
   let totalValue=0;
+  let totalFifo=0; // v63: مجموع عمود تكلفة FIFO لإذن الصرف/المرتجع
   let rowsHtml='';
   movs.forEach((m,i)=>{
     const qty=m.qty||0;
     const price=m.unit_price||0;
     const val=qty*price;
     totalValue+=val;
+    totalFifo+=m.fifo_cost||0;
     const fifo=m.fifo_cost?m.fifo_cost.toLocaleString('ar-EG',{minimumFractionDigits:2}):'-';
     let extraCols='';
     if(isIn){
@@ -2561,8 +2563,10 @@ async function printByDocNumber(){
 <table>
   <thead><tr><th>#</th><th>اسم الصنف</th><th>الكود</th><th>المجموعة</th><th>الكمية</th><th>الوحدة</th>${extraHeaders}<th>البيان</th></tr></thead>
   <tbody>${rowsHtml}</tbody>
+  ${(type==='صادر'||type==='مرتجع')?`<tfoot><tr style="background:#f0f4ff"><td colspan="9" style="font-weight:700;text-align:left">الإجمالي</td><td style="font-weight:700;color:#f59e0b">${totalFifo.toLocaleString('ar-EG',{minimumFractionDigits:2})}</td><td></td></tr></tfoot>`:''}
 </table>
 ${isIn?`<div class="total">الإجمالي الكلي: ${totalValue.toLocaleString('ar-EG',{minimumFractionDigits:2})} جنيه</div>`:''}
+${(type==='صادر'||type==='مرتجع')?`<div class="total">إجمالي تكلفة FIFO: ${totalFifo.toLocaleString('ar-EG',{minimumFractionDigits:2})} جنيه</div>`:''}
 <div class="sigs">
   <div class="sig-line">أمين المخزن</div>
   <div class="sig-line">المستلم</div>
@@ -8788,11 +8792,27 @@ importFromExcel=function(e){
         if(!g.rows.some(r=>r.item_id&&parseFloat(r.qty)>0)) g.errs.push('مفيش صنف صالح');
         g.errs=g.errs.slice(0,6);
       });
-      recImport=groups; recImportType=type; showRecImportPreview();
+      // v63: ملف فيه إذن واحد بس → يتفتح في شاشة التسجيل العادية بدل شاشة الاستيراد
+      if(groups.length===1){ recImport=null; await loadSingleRecToForm(groups[0],type); }
+      else { recImport=groups; recImportType=type; showRecImportPreview(); }
     }catch(err){ toast('خطأ في قراءة الملف: '+(err.message||err),'error'); }
   };
   reader.readAsArrayBuffer(file); e.target.value='';
 };
+// v63: إذن واحد من ملف الاستيراد يتفتح في الفورم العادية — يراجعه ويحفظه بإيده
+async function loadSingleRecToForm(g,T){
+  editDocMode=false;editDocNumber=null;editDocCreatedAt=null;{const bb=document.getElementById('bulk-edit-banner'); if(bb) bb.style.display='none';}
+  clearBulkRows();
+  if(T!=='تحويل'&&g.project) document.getElementById('bulk-project').value=g.project.id; // المشروع قبل الرسم عشان مراكز التكلفة ما تتمسحش
+  bulkRows=g.rows.map(r=>{const c={};Object.keys(r).forEach(k=>{if(k[0]!=='_')c[k]=r[k];});return c;});
+  renderBulkRows();
+  document.getElementById('bulk-date').value=g.date||'';
+  if(T==='وارد'&&g.vendor){ const sup=document.getElementById('bulk-supplier'); if(sup){ sup.value=g.vendor.id; sup.dispatchEvent(new Event('change',{bubbles:true})); } }
+  if(T==='مرتجع'){ const rk=document.getElementById('bulk-return-kind'); if(rk) rk.value='للمخزن'; }
+  if(g.doc) document.getElementById('bulk-doc').value=g.doc; else autoGenDocNum();
+  if(g.errs&&g.errs.length) toast('⚠️ الإذن اتفتح في شاشة التسجيل العادية، بس فيه مشاكل لازم تتصلح قبل الحفظ: '+g.errs.join(' | '),'warning');
+  else toast('الملف فيه إذن واحد بس — اتفتح هنا في شاشة التسجيل العادية. راجعه واضغط "حفظ الحركة"','success');
+}
 function showRecImportPreview(){
   let box=document.getElementById('rec-import-box'); if(box) box.remove();
   const G=recImport, ok=G.filter(g=>!g.errs.length).length, T=recImportType;
