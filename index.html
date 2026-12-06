@@ -581,7 +581,7 @@ tr:hover td{background:#ffffff05;}
             <option value="">كل الأنواع</option>
             <option>وارد</option><option>صادر</option><option>مرتجع</option><option>تحويل</option>
           </select>
-          <select id="mov-proj-f" onchange="filterMovements()"><option value="">كل المشاريع</option></select>
+          <select id="mov-proj-f" onchange="filterMovements()"><option value="">كل المخازن (المشاريع)</option></select>
           <input type="date" id="mov-from" onchange="filterMovements()">
           <input type="date" id="mov-to" onchange="filterMovements()">
         </div>
@@ -1103,7 +1103,7 @@ tr:hover td{background:#ffffff05;}
         <div class="form-group"><label>التاريخ</label><input type="date" id="lg-date"></div>
       </div>
       <div class="form-row">
-        <div class="form-group"><label>المشروع</label><select id="lg-project" onchange="lgBoqFill()"></select></div>
+        <div class="form-group"><label>المشروع</label><select id="lg-project" onchange="lgBoqFill();lgCCFill()"></select></div>
         <div class="form-group"><label>مركز التكلفة</label><select id="lg-cc"></select></div>
       </div>
       <div class="form-row">
@@ -1690,7 +1690,7 @@ function populateSelectsCore(){
   ['bulk-project','mov-proj-f','cc-project'].forEach(id=>{
     const el=document.getElementById(id);
     if(!el) return;
-    const def=id==='bulk-project'?'<option value="">اختر المشروع</option>':id==='cc-project'?'<option value="">غير مرتبط</option>':'<option value="">كل المشاريع</option>';
+    const def=id==='bulk-project'?'<option value="">اختر المشروع</option>':id==='cc-project'?'<option value="">غير مرتبط</option>':'<option value="">كل المخازن (المشاريع)</option>';
     el.innerHTML=def+(id==='bulk-project'?realProjOpts:projOpts);
   });
   // Populate bulk cost center dropdown from allCostCenters
@@ -2124,7 +2124,8 @@ function onBulkProjectChange(){ renderBulkRows(); }
 function filterCC2(i,cc1Value){
   const cc2El=document.getElementById(`bulk-cc2-${i}`);
   if(!cc2El)return;
-  const cc2List=allCostCenters.filter(x=>(x.level||1)===2&&(!cc1Value||String(x.parent_id)===String(cc1Value)));
+  const _bp=document.getElementById('bulk-project')?.value||'';
+  const cc2List=allCostCenters.filter(x=>(x.level||1)===2&&(cc1Value?String(x.parent_id)===String(cc1Value):(!_bp||String(ccProject(x.id))===String(_bp))));
   const currentCC2=bulkRows[i]?.cost_center2_id;
   const stillValid=cc2List.some(c=>String(c.id)===String(currentCC2));
   if(!stillValid&&bulkRows[i]) bulkRows[i].cost_center2_id='';
@@ -2139,8 +2140,8 @@ function renderBulkRows(){
   const isRet=type==='مرتجع';
   const isTrans=type==='تحويل';
   const cc1List=allCostCenters.filter(x=>(x.level||1)===1);
-  const cc2List=allCostCenters.filter(x=>(x.level||1)===2);
   const _bulkPid=document.getElementById('bulk-project')?.value||'';
+  const cc2List=allCostCenters.filter(x=>(x.level||1)===2&&(!_bulkPid||String(ccProject(x.id))===String(_bulkPid)));
   bulkRows.forEach(r=>{ if(r.cost_center_id){const c=allCostCenters.find(x=>String(x.id)===String(r.cost_center_id)); if(!_bulkPid||!c||String(c.project_id)!==String(_bulkPid)){ r.cost_center_id=''; r.cost_center2_id=''; } } });
   const cc1Ph=!_bulkPid?'اختر المشروع الأول':(cc1List.some(c=>String(c.project_id)===String(_bulkPid))?'م.تكلفة 1':'مفيش مراكز تكلفة للمشروع');
   function mkCC1Options(selectedId){
@@ -2151,7 +2152,7 @@ function renderBulkRows(){
     const list=parentId?cc2List.filter(c=>String(c.parent_id)===String(parentId)):cc2List;
     return list.map(c=>`<option value="${c.id}"${String(c.id)===String(selectedId)?' selected':''}>${c.name}</option>`).join('');
   }
-  const projOpts=allProjects.map(p=>`<option value="${p.id}">${p.name} - ${p.warehouse_name||''}</option>`).join('');
+  const projOpts=realProjects().map(p=>`<option value="${p.id}">${p.name} - ${p.warehouse_name||''}</option>`).join('');
   let h='';
   bulkRows.forEach((row,i)=>{
     h+=`<tr>
@@ -2797,6 +2798,7 @@ async function saveBulkMovements(){
       const fromProjId=parseInt(row.from_project_id)||null;
       const toProjId=parseInt(row.to_project_id)||null;
       if(!fromProjId||!toProjId){toast('اختر المخزن المصدر والمخزن المستقبل','error');return;}
+      if(!realProjects().some(p=>p.id===fromProjId)||!realProjects().some(p=>p.id===toProjId)){toast('التحويل بين المشاريع بس (الجهات العامة غير مسموحة)','error');return;}
       if(fromProjId===toProjId){toast('المخزن المصدر والمستقبل لا يمكن أن يكونا نفسهم','error');return;}
       const stockFrom=await whQty(itemId,fromProjId);
       if(stockFrom!==null&&qty>stockFrom){errors.push(`الصنف "${row.item_name}": رصيد المخزن المصدر (${stockFrom}) لا يكفي للتحويل (${qty})`);continue;}
@@ -5892,6 +5894,15 @@ REPORTS.wh.push({id:'snap',icon:'📸',title:'قيمة المخزون بتاري
   const rows=Object.entries(S).filter(([k,s])=>s.qty>0.0001).map(([k,s])=>{const it=itemOf(+k);return [it.code||'',it.name||k,grpName(it.group_id),it.unit||'',s.qty,Math.max(0,s.val)];}).sort((a,b)=>String(a[1]).localeCompare(String(b[1]),'ar'));
   return {headers:['الكود','الصنف','المجموعة','الوحدة','الرصيد','القيمة'],rows,total:['','الإجمالي','','','',rows.reduce((s,r)=>s+r[5],0)],title:'رصيد المخزون بتاريخ '+f.snap+(f.project?' - '+repPN(f.project):'')};
 }});
+REPORTS.wh.push({id:'jard',icon:'📝',title:'جرد المخزون',hint:'اختار المخزن (المشروع) وتاريخ الرصيد فوق، وفيه عمود فاضي للعد الفعلي',run:async f=>{
+  if(!f.project) throw new Error('اختار المخزن / المشروع من القايمة فوق (الجرد بيتعمل لمخزن واحد)');
+  if(!f.snap) throw new Error('اكتب تاريخ الجرد في خانة "تاريخ الرصيد (Snapshot)" فوق');
+  const movs=await repMovs(f,{noFrom:true,to:f.snap});
+  const S={};
+  movs.forEach(m=>{ S[m.item_id]=(S[m.item_id]||0)+(isInMov(m)?1:-1)*(+m.qty||0); });
+  const rows=Object.entries(S).filter(([k,q])=>Math.abs(q)>0.0001).map(([k,q])=>{const it=itemOf(+k);return [it.code||'',it.name||k,grpName(it.group_id),it.unit||'',Math.round(q*1000)/1000,'',''];}).sort((a,b)=>String(a[0]).localeCompare(String(b[0]))||String(a[1]).localeCompare(String(b[1]),'ar'));
+  return {headers:['الكود','الصنف','المجموعة','الوحدة','الرصيد بالنظام','الجرد الفعلي','الفرق'],rows,title:'جرد المخزون - '+repPN(f.project)+' - حتى '+f.snap,note:'الرصيد بالنظام لحد آخر يوم '+f.snap+'. عمودا الجرد الفعلي والفرق فاضيين تكتبهم بعد العد (صدّر Excel).'};
+}});
 REPORTS.wh.push({id:'item',icon:'🔍',title:'حركة صنف',hint:'اكتب اسم أو كود الصنف فوق',run:async f=>{
   if(!f.item) throw new Error('اكتب اسم أو كود الصنف في خانة الصنف فوق');
   const t=f.item.toLowerCase();
@@ -6562,6 +6573,16 @@ function lgBoqFill(cur){
   sel.innerHTML=pid?boqOptions(pid,keep,masterItemsOf(pid).length?'اختياري...':'مفيش مقايسة رئيسية للمشروع (اضغط زرار التجهيز في المقايسات)'):'<option value="">اختر المشروع الأول (اختياري)</option>';
   lgBoqReq();
 }
+// v65: مراكز التكلفة في القيد بتتفلتر بالمشروع المختار (ومركز القيد الحالي بيفضل موجود عشان ميتمسحش)
+function lgCCFill(k1,k2){
+  const e1=document.getElementById('lg-cc'),e2=document.getElementById('lg-cc2'); if(!e1||!e2) return;
+  const keep1=(k1!==undefined&&k1!==null)?String(k1):e1.value, keep2=(k2!==undefined&&k2!==null)?String(k2):e2.value;
+  const pid=(document.getElementById('lg-project')||{}).value||'';
+  const ccl=c=>c.name+' (مستوى '+(c.level||'-')+(c.projects?.name?' - '+c.projects.name:'')+')';
+  const list=allCostCenters.filter(c=>!pid||String(ccProject(c.id))===String(pid)||String(c.id)===keep1||String(c.id)===keep2);
+  e1.innerHTML=lgOpt(list,'id',ccl); e2.innerHTML=lgOpt(list,'id',ccl);
+  e1.value=keep1; e2.value=keep2;
+}
 async function openLedgerModal(id=null){
   if(!allCOA.length) await loadCOA();
   await ensureBoqData();
@@ -6571,12 +6592,11 @@ async function openLedgerModal(id=null){
   {const _a=lgAllowedTypes(id?'edit':'add'); if(!_a.length){toast('ليس لديك صلاحية','error');return;} if(id&&r&&!_a.includes(r.entry_type)){toast('ليس لديك صلاحية تعديل هذا القيد','error');return;} document.getElementById('lg-type').innerHTML=_a.map(t=>`<option>${t}</option>`).join('');}
   document.getElementById('lg-project').innerHTML=lgOpt(allProjects,'id','name');
   const ccl=c=>c.name+' (مستوى '+(c.level||'-')+(c.projects?.name?' - '+c.projects.name:'')+')';
-  document.getElementById('lg-cc').innerHTML=lgOpt(allCostCenters,'id',ccl);
-  document.getElementById('lg-cc2').innerHTML=lgOpt(allCostCenters,'id',ccl);
+  lgCCFill('','');
   document.getElementById('lg-vendor').innerHTML=lgOpt(allVendors,'id',v=>(v.code?v.code+' - ':'')+v.name);
   document.getElementById('lg-account-list').innerHTML=allCOA.filter(a=>(a.level||0)>=4).map(a=>`<option value="${escHtml(a.account_code+' - '+a.account_name)}">`).join('');
   const set=(k,v)=>{document.getElementById(k).value=(v==null?'':v);};
-  set('lg-type',r?.entry_type||'مصروف');set('lg-date',r?.entry_date);set('lg-project',r?.project_id);set('lg-cc',r?.cost_center_id);set('lg-cc2',r?.cost_center2_id);
+  set('lg-type',r?.entry_type||'مصروف');set('lg-date',r?.entry_date);set('lg-project',r?.project_id);lgCCFill(r?.cost_center_id,r?.cost_center2_id);set('lg-cc',r?.cost_center_id);set('lg-cc2',r?.cost_center2_id);
   set('lg-account',r?.account_code?(r.account_code+(r.account_name?' - '+r.account_name:'')):(r?.account_name||''));set('lg-vendor',r?.vendor_id);set('lg-holder',r?.holder_name);
   set('lg-entry',r?.entry_number);set('lg-doc',r?.doc_number);set('lg-desc',r?.description);set('lg-work',r?.work_item);set('lg-unit',r?.unit);
   set('lg-qty',r?.qty);set('lg-price',r?.unit_price);set('lg-pct',r?.pct);set('lg-amount',r?.amount);set('lg-vat',r?.vat);set('lg-total',r?.total);set('lg-wht',r?.wht_amount);
@@ -7307,8 +7327,8 @@ function importFromExcel(e){
         row.notes=r[colOffset+6]||'';
       } else if(isTrans){
         // colOffset=2 here (no project col)
-        const fromProj=allProjects.find(p=>p.name===String(r[colOffset+3]||'').trim());
-        const toProj=allProjects.find(p=>p.name===String(r[colOffset+4]||'').trim());
+        const fromProj=realProjects().find(p=>p.name===String(r[colOffset+3]||'').trim());
+        const toProj=realProjects().find(p=>p.name===String(r[colOffset+4]||'').trim());
         row.from_project_id=fromProj?.id||'';
         row.to_project_id=toProj?.id||'';
         row.notes=r[colOffset+5]||'';
