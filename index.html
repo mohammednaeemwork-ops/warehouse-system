@@ -234,7 +234,7 @@ tr:hover td{background:#ffffff05;}
 /* ===== v67: المساعد الذكي ===== */
 #ai-fab{position:fixed;left:18px;bottom:18px;z-index:600;width:56px;height:56px;border-radius:50%;border:none;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:24px;box-shadow:0 6px 20px #0008;display:flex;align-items:center;justify-content:center;font-family:Cairo,sans-serif;}
 #ai-fab:hover{transform:translateY(-2px);}
-#ai-panel{position:fixed;top:0;left:0;bottom:0;width:380px;max-width:92vw;background:var(--bg2);border-right:1px solid var(--border);z-index:610;display:none;flex-direction:column;direction:rtl;box-shadow:0 0 30px #0009;}
+#ai-panel{position:fixed;top:0;left:0;bottom:0;width:min(380px,92vw);max-width:92vw;background:var(--bg2);border-right:1px solid var(--border);z-index:610;display:none;flex-direction:column;direction:rtl;box-shadow:0 0 30px #0009;}
 #ai-panel.open{display:flex;}
 .ai-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:var(--bg3);}
 .ai-head h3{font-size:15px;font-weight:900;color:var(--text);}
@@ -255,7 +255,22 @@ tr:hover td{background:#ffffff05;}
 #ai-send{padding:9px 14px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-family:Cairo,sans-serif;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}
 #ai-send:disabled{opacity:.5;cursor:not-allowed;}
 .ai-note{font-size:10px;color:var(--text3);text-align:center;line-height:1.7;}
-@media(max-width:768px){#ai-panel{width:100%;max-width:100vw;}}
+/* ===== v68: لوحة المساعد - تصغير/فرد + مقاس الموبايل ===== */
+#ai-panel{transition:width .18s ease;}
+#ai-panel.collapsed{width:46px;}
+#ai-panel.collapsed .ai-head{padding:10px 4px;flex-direction:column;align-items:center;gap:10px;}
+#ai-panel.collapsed .ai-titles{display:none;}
+#ai-panel.collapsed .ai-x{display:none;}
+#ai-panel.collapsed .ai-body,#ai-panel.collapsed .ai-foot{display:none;}
+#ai-panel.collapsed .ai-rail{display:flex;}
+.ai-rail{display:none;flex-direction:column;align-items:center;gap:12px;cursor:pointer;padding:8px 0;width:100%;}
+.ai-rail .ai-rail-ar{font-size:16px;color:var(--text2);line-height:1;}
+.ai-rail .ai-rail-ic{font-size:20px;line-height:1;}
+.ai-rail:hover .ai-rail-ar{color:var(--accent);}
+.ai-btn{background:transparent;border:none;color:var(--text2);font-size:16px;cursor:pointer;line-height:1;padding:2px 4px;}
+.ai-btn:hover{color:var(--accent);}
+.ai-hbtns{display:flex;gap:2px;align-items:center;flex:0 0 auto;}
+@media(max-width:768px){#ai-panel{max-width:92vw;}.ai-msg{max-width:90%;}.ai-head{padding:12px 12px;}.ai-body{padding:12px;}.ai-foot{padding:9px 12px;}}
 
 </style>
 </head>
@@ -318,9 +333,13 @@ tr:hover td{background:#ffffff05;}
 <button id="ai-fab" type="button" title="المساعد الذكي" onclick="aiTogglePanel()">🤖</button>
 <div id="ai-panel" dir="rtl">
   <div class="ai-head">
-    <div><h3>مساعد العمار</h3><p>بيقرأ بصلاحياتك</p></div>
-    <button class="ai-x" type="button" title="إغلاق" onclick="aiClosePanel()">✕</button>
+    <div class="ai-titles"><h3>مساعد العمار</h3><p>بيقرأ بصلاحياتك</p></div>
+    <div class="ai-hbtns">
+      <button class="ai-btn ai-col" type="button" title="تصغير" onclick="aiCollapseToggle()">←</button>
+      <button class="ai-x" type="button" title="إغلاق" onclick="aiClosePanel()">✕</button>
+    </div>
   </div>
+  <div class="ai-rail" onclick="aiCollapseToggle()" title="فرد المساعد"><span class="ai-rail-ar">→</span><span class="ai-rail-ic">🤖</span></div>
   <div class="ai-body" id="ai-body">
     <div class="ai-hint">اسأل عن رصيد صنف، تكلفة مشروع، مستخلصات، أو كميات بنود المقايسة.</div>
   </div>
@@ -9227,8 +9246,27 @@ const _stamp={}; function _fresh(k,ms){ return _stamp[k]&&(Date.now()-_stamp[k]<
 var AI_TEXT={notReady:'الخدمة مش جاهزة لسه، جرب بعد شوية',notSignedIn:'لازم تسجل دخول الأول',noData:'مش لاقي بيانات كفاية للسؤال ده',busy:'الخدمة مشغولة، جرب بعد دقيقة'};
 var aiSending=false;
 function aiPanelEl(){return document.getElementById('ai-panel');}
-function aiOpenPanel(){var p=aiPanelEl();if(!p)return;p.classList.add('open');setTimeout(function(){var i=document.getElementById('ai-input');if(i)i.focus();},60);}
-function aiClosePanel(){var p=aiPanelEl();if(!p)return;p.classList.remove('open');}
+var aiCollapsed=false;
+function aiOpenPanel(){var p=aiPanelEl();if(!p)return;p.classList.add('open');if(aiCollapsed)p.classList.add('collapsed');else p.classList.remove('collapsed');aiFitViewport();if(!aiCollapsed)setTimeout(function(){var i=document.getElementById('ai-input');if(i)i.focus();},60);}
+function aiClosePanel(){var p=aiPanelEl();if(!p)return;p.classList.remove('open');aiFitViewport();}
+function aiCollapseToggle(){
+  var p=aiPanelEl();if(!p)return;
+  aiCollapsed=!aiCollapsed;
+  if(aiCollapsed)p.classList.add('collapsed');else p.classList.remove('collapsed');
+  var b=document.querySelector('#ai-panel .ai-col');
+  if(b){b.textContent=aiCollapsed?'\u2192':'\u2190';b.title=aiCollapsed?'فرد':'تصغير';}
+  aiFitViewport();
+  if(!aiCollapsed)setTimeout(function(){var i=document.getElementById('ai-input');if(i)i.focus();},90);
+}
+function aiFitViewport(){
+  var p=aiPanelEl();if(!p)return;
+  var vv=window.visualViewport;
+  if(!vv){p.style.top='';p.style.height='';return;}
+  if(p.classList.contains('open')){p.style.top=vv.offsetTop+'px';p.style.height=vv.height+'px';}
+  else{p.style.top='';p.style.height='';}
+}
+if(window.visualViewport){window.visualViewport.addEventListener('resize',aiFitViewport);window.visualViewport.addEventListener('scroll',aiFitViewport);}
+window.addEventListener('resize',aiFitViewport);
 function aiTogglePanel(){var p=aiPanelEl();if(!p)return;if(p.classList.contains('open'))aiClosePanel();else aiOpenPanel();}
 function aiBody(){return document.getElementById('ai-body');}
 function aiScroll(){var b=aiBody();if(b)b.scrollTop=b.scrollHeight;}
