@@ -1691,7 +1691,7 @@ function populateSelectsCore(){
     const el=document.getElementById(id);
     if(!el) return;
     const def=id==='bulk-project'?'<option value="">اختر المشروع</option>':id==='cc-project'?'<option value="">غير مرتبط</option>':'<option value="">كل المخازن (المشاريع)</option>';
-    el.innerHTML=def+(id==='bulk-project'?realProjOpts:projOpts);
+    el.innerHTML=def+((id==='bulk-project'||id==='mov-proj-f')?realProjOpts:projOpts);
   });
   // Populate bulk cost center dropdown from allCostCenters
   const bulkCC=document.getElementById('bulk-cc');
@@ -5733,7 +5733,7 @@ function repInit(sec){
   let h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end">';
   if(S.fields.includes('from')) h+=`<div>${lab('من تاريخ')}<input type="date" id="${id('from')}" ${inp}></div>`;
   if(S.fields.includes('to')) h+=`<div>${lab('إلى تاريخ')}<input type="date" id="${id('to')}" ${inp}></div>`;
-  if(S.fields.includes('project')) h+=`<div>${lab(S.projLabel)}<select id="${id('project')}" ${inp}><option value="">الكل</option>${allProjects.map(p=>`<option value="${p.id}">${escHtml(p.name+(sec==='wh'&&p.warehouse_name?' - '+p.warehouse_name:''))}</option>`).join('')}</select></div>`;
+  if(S.fields.includes('project')) h+=`<div>${lab(S.projLabel)}<select id="${id('project')}" ${inp}><option value="">الكل</option>${(sec==='wh'?realProjects():allProjects).map(p=>`<option value="${p.id}">${escHtml(p.name+(sec==='wh'&&p.warehouse_name?' - '+p.warehouse_name:''))}</option>`).join('')}</select></div>`;
   if(S.fields.includes('item')) h+=`<div>${lab('صنف (اسم أو كود) - لحركة صنف')}<input type="text" id="${id('item')}" placeholder="اسم أو كود..." ${inp}></div>`;
   if(S.fields.includes('snap')) h+=`<div>${lab('تاريخ الرصيد (Snapshot)')}<input type="date" id="${id('snap')}" ${inp}></div>`;
   if(S.fields.includes('acc')) h+=`<div>${lab('الحساب (لدفتر حساب معيّن)')}<input type="text" id="${id('acc')}" list="${id('acclist')}" placeholder="اسم أو رقم الحساب..." ${inp}><datalist id="${id('acclist')}">${(allCOA||[]).map(a=>`<option value="${escHtml(a.account_code+' - '+a.account_name)}"></option>`).join('')}</datalist></div>`;
@@ -9052,19 +9052,113 @@ async function loadBoqAlertCard(){
     const pn=id=>allProjects.find(p=>p.id===id)?.name||'بدون مشروع';
     const by={}; rows.forEach(x=>{const k=pn(x.project_id); by[k]=(by[k]||0)+1;});
     const sum=Object.keys(by).map(k=>escHtml(k)+': <b>'+by[k]+'</b>').join(' &nbsp;|&nbsp; ')+(cnt>rows.length?' (من أحدث '+rows.length+')':'');
-    let h='<div class="card" style="margin-bottom:14px;border-color:#ef444480"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="color:#ef4444">⚠️ قيود تحتاج ربط ببند مقايسة ('+cnt+')</h3><span><button class="btn btn-accent btn-sm" onclick="exportBoqAlert()">📥 تصدير Excel</button> <button class="btn btn-ghost btn-sm" onclick="loadBoqAlertCard()">تحديث</button></span></div><div class="card-body"><div style="font-size:13px;margin-bottom:8px">قيود على حسابات أعمال تحت التنفيذ (1202) من غير بند: '+sum+'</div><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>المشروع</th><th>الحساب</th><th>القيمة</th><th>البيان</th><th></th></tr></thead><tbody>';
+    let h='<div class="card" style="margin-bottom:14px;border-color:#ef444480"><div class="card-header" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="color:#ef4444">⚠️ قيود تحتاج ربط ببند مقايسة ('+cnt+')</h3><span><button class="btn btn-accent btn-sm" onclick="exportBoqAlert()">📥 تصدير Excel</button> <button class="btn btn-success btn-sm" onclick="document.getElementById(\'boq-alert-file\').click()">📤 رفع Excel بعد التعبئة</button><input type="file" id="boq-alert-file" accept=".xlsx,.xls" style="display:none" onchange="boqAlertUpload(this)"> <button class="btn btn-ghost btn-sm" onclick="loadBoqAlertCard()">تحديث</button></span></div><div class="card-body"><div style="font-size:13px;margin-bottom:8px">قيود على حسابات أعمال تحت التنفيذ (1202) من غير بند: '+sum+'</div><div class="tbl-wrap" style="max-height:300px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>النوع</th><th>المشروع</th><th>الحساب</th><th>القيمة</th><th>البيان</th><th></th></tr></thead><tbody>';
     rows.slice(0,200).forEach(x=>{ h+='<tr><td>'+escHtml(x.entry_date||'-')+'</td><td>'+escHtml(x.entry_type||'')+'</td><td>'+escHtml(pn(x.project_id))+'</td><td style="font-size:12px">'+escHtml((x.account_code||'')+' '+(x.account_name||''))+'</td><td>'+(x.total!=null?REP_NUM(Math.round(+x.total)):'-')+'</td><td style="font-size:12px">'+escHtml((x.description||'').slice(0,60))+'</td><td><button class="btn btn-accent btn-sm" onclick="linkBoqFromAlert('+x.id+')">ربط</button></td></tr>'; });
     h+='</tbody></table></div>'+(cnt>200?'<div style="font-size:12px;margin-top:6px">ظاهر أحدث 200 قيد من '+cnt+'، اربطهم وحدّث الباقي (التصدير بيطلّع الكل).</div>':'')+'</div></div>';
     box.innerHTML=h;
   }catch(e){ console.warn(e); box.innerHTML=''; }
 }
 async function exportBoqAlert(){
+  try{ await ensureBoqData(); }catch(e){}
   const rr=await pagedQuery(()=>sb.from('cost_ledger').select('id,project_id,entry_date,entry_type,account_code,account_name,total,description,entry_number,doc_number,vendor_name').like('account_code','1202%').is('boq_item_id',null));
   const R=(rr&&!rr.error)?(rr.data||rr):(window._boqAlertRows||[]); if(!R.length){toast('مفيش قيود','info');return;}
   const pn=id=>allProjects.find(p=>p.id===id)?.name||'بدون مشروع';
-  const aoa=[['رقم القيد (ID)','التاريخ','رقم القيد/الإذن','رقم المستند','النوع','المشروع','كود الحساب','اسم الحساب','القيمة','المورد','البيان']].concat(R.map(x=>[x.id,x.entry_date||'',x.entry_number||'',x.doc_number||'',x.entry_type||'',pn(x.project_id),x.account_code||'',x.account_name||'',x.total!=null?+x.total:'',x.vendor_name||'',x.description||'']));
+  const aoa=[['رقم القيد (ID)','التاريخ','رقم القيد/الإذن','رقم المستند','النوع','المشروع','كود الحساب','اسم الحساب','القيمة','المورد','البيان','بند المقايسة','مركز التكلفة 1','مركز التكلفة 2']].concat(R.map(x=>[x.id,x.entry_date||'',x.entry_number||'',x.doc_number||'',x.entry_type||'',pn(x.project_id),x.account_code||'',x.account_name||'',x.total!=null?+x.total:'',x.vendor_name||'',x.description||'','','','']));
   const ws=XLSX.utils.aoa_to_sheet(aoa); const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'قيود تحتاج ربط');
+  const real=realProjects();
+  const ccRows=[['المشروع','المستوى','الكود','الاسم','تابع لـ']];
+  real.forEach(pj=>allCostCenters.filter(c=>String(c.project_id)===String(pj.id)||String(ccProject(c.id))===String(pj.id)).sort((a,b)=>(a.level||1)-(b.level||1)||String(a.code||'').localeCompare(String(b.code||''))).forEach(c=>ccRows.push([pj.name,c.level||1,c.code||'',c.name,c.parent_id?(allCostCenters.find(x=>x.id===c.parent_id)?.name||''):''])));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(ccRows),'مراكز التكلفة (مرجع)');
+  const bqRows=[['المشروع','رقم البند','بند المقايسة']];
+  real.forEach(pj=>masterItemsOf(pj.id).forEach(i=>bqRows.push([pj.name,i.seq,i.description])));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(bqRows),'بنود المقايسة (مرجع)');
   XLSX.writeFile(wb,'قيود-تحتاج-ربط-ببند.xlsx');
+}
+// v66: رفع الشيت بعد التعبئة. المشروع بيتحدد من مركز التكلفة 1، والبند بيتدور عليه جوه مقايسة المشروع ده. معاينة الأول وبعدين تأكيد.
+function bqFindCC(text,level,parentId,projectId){
+  const v=String(text==null?'':text).trim(); if(!v) return {c:null};
+  const n=normAr(v);
+  const list=allCostCenters.filter(c=>(c.level||1)===level&&(parentId?String(c.parent_id)===String(parentId):true)&&(projectId?String(ccProject(c.id))===String(projectId):true));
+  let m=list.filter(c=>c.code&&normAr(c.code)===n);
+  if(m.length!==1) m=list.filter(c=>normAr(c.name)===n);
+  if(m.length!==1) m=list.filter(c=>normAr(ccLabel(c,allCostCenters))===n);
+  if(m.length===1) return {c:m[0]};
+  return {err:m.length>1?('"'+v+'" بيتكرر في أكتر من مركز، اكتب الكود'):('مركز التكلفة '+level+' "'+v+'" مش موجود')};
+}
+function bqPlanRow(rec,cur){
+  const out={id:rec.id,row:rec.row,err:'',pid:null,cc1:null,cc2:null,boq:null};
+  const t1=String(rec.cc1||'').trim(), t2=String(rec.cc2||'').trim(), tb=String(rec.boq||'').trim();
+  if(!t1&&!t2&&!tb){ out.skip=true; return out; }
+  if(!cur){ out.err='القيد مش موجود أو اتربط قبل كده'; return out; }
+  if(cur.boq_item_id){ out.err='القيد ده اتربط ببند قبل كده'; return out; }
+  if(!t1){ out.err='اكتب مركز التكلفة 1 (منه بنعرف المشروع)'; return out; }
+  if(!tb){ out.err='اكتب بند المقايسة'; return out; }
+  const r1=bqFindCC(t1,1,null,null); if(r1.err){ out.err=r1.err; return out; }
+  const c1=r1.c; const pid=c1.project_id||ccProject(c1.id);
+  const pj=allProjects.find(p=>String(p.id)===String(pid));
+  if(!pj||pj.kind==='عام'){ out.err='مركز التكلفة 1 مش تابع لمشروع حقيقي'; return out; }
+  const curPj=cur.project_id?allProjects.find(p=>String(p.id)===String(cur.project_id)):null;
+  if(curPj&&curPj.kind!=='عام'&&String(curPj.id)!==String(pid)){ out.err='القيد على مشروع '+curPj.name+' ومركز التكلفة من '+pj.name; return out; }
+  let c2=null;
+  if(t2){ const r2=bqFindCC(t2,2,c1.id,null); if(r2.err){ out.err=r2.err; return out; } c2=r2.c; }
+  const b=resolveMasterItem(tb,masterItemsOf(pid));
+  if(!b){ out.err='البند "'+tb+'" مش موجود في مقايسة '+pj.name+' (أو مكرر)'; return out; }
+  out.pid=pid; out.cc1=c1; out.cc2=c2; out.boq=b; out.pjName=pj.name; out.curPj=curPj?curPj.name:'';
+  return out;
+}
+let _bqPlan=[];
+async function boqAlertUpload(inp){
+  const file=inp.files&&inp.files[0]; inp.value=''; if(!file) return;
+  try{
+    if(CP?.role!=='مدير'&&!(typeof can==='function'&&can('ledger_general','edit'))){ toast('ليس لديك صلاحية تعديل الدفتر','error'); return; }
+    await ensureBoqData(); await loadCostCenters();
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    const ws=wb.Sheets[wb.SheetNames[0]];
+    const A=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+    const H=(A[0]||[]).map(x=>normAr(x));
+    const col=n=>H.indexOf(normAr(n));
+    const cId=col('رقم القيد (ID)'), cB=col('بند المقايسة'), c1=col('مركز التكلفة 1'), c2=col('مركز التكلفة 2');
+    if(cId<0||cB<0||c1<0||c2<0){ toast('الملف مش بنفس شكل التصدير: لازم أعمدة رقم القيد (ID) وبند المقايسة ومركز التكلفة 1 و2','error'); return; }
+    const recs=[], seen=new Set(); const dup=[];
+    for(let i=1;i<A.length;i++){ const r=A[i]; const id=parseInt(r[cId]); if(!id) continue; if(seen.has(id)){ dup.push(id); continue; } seen.add(id); recs.push({id,row:i+1,boq:r[cB],cc1:r[c1],cc2:r[c2]}); }
+    if(!recs.length){ toast('مفيش صفوف فيها رقم قيد','error'); return; }
+    const ids=recs.map(x=>x.id), cur={};
+    for(let i=0;i<ids.length;i+=150){
+      const q=await sb.from('cost_ledger').select('id,project_id,boq_item_id,entry_type,account_code,total,description,entry_date').in('id',ids.slice(i,i+150));
+      if(q.error){ toast('خطأ في قراءة القيود: '+q.error.message,'error'); return; }
+      (q.data||[]).forEach(x=>cur[x.id]=x);
+    }
+    _bqPlan=recs.map(r=>{ const o=bqPlanRow(r,cur[r.id]); o.cur=cur[r.id]; if(o.cur&&!o.skip&&!o.err&&!canLedgerType(o.cur.entry_type,'edit')) o.err='ليس لديك صلاحية على نوع القيد'; return o; });
+    bqShowPreview(dup);
+  }catch(e){ toast('تعذر قراءة الملف: '+(e&&e.message||e),'error'); }
+}
+function bqShowPreview(dup){
+  const ok=_bqPlan.filter(x=>!x.skip&&!x.err), bad=_bqPlan.filter(x=>x.err), empty=_bqPlan.filter(x=>x.skip);
+  let el=document.getElementById('bq-prev'); if(el) el.remove();
+  el=document.createElement('div'); el.id='bq-prev'; el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center;padding:14px';
+  const td='style="padding:4px 8px;border-bottom:1px solid var(--border);font-size:12px"';
+  let h='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;max-width:980px;width:100%;max-height:90vh;overflow:auto;padding:16px"><h3 style="margin-bottom:8px">معاينة ربط القيود بالمقايسة (لسه ماتحفظش حاجة)</h3>';
+  h+='<div style="margin-bottom:10px;font-size:13px;line-height:1.9">هيتربط <b style="color:#10b981">'+ok.length+'</b> قيد'+(bad.length?' &nbsp; وفيه <b style="color:#ef4444">'+bad.length+'</b> قيد فيه مشكلة (هيتخطوا ومش هيتغيروا)':'')+(empty.length?' &nbsp; و<b>'+empty.length+'</b> صف فاضي اتجاهل':'')+(dup&&dup.length?' &nbsp; و'+dup.length+' صف مكرر اتجاهل':'')+'</div>';
+  if(bad.length){ h+='<div style="font-weight:700;color:#ef4444;margin:6px 0">قيود فيها مشكلة:</div><div class="tbl-wrap" style="max-height:200px;overflow:auto"><table style="width:100%"><thead><tr><th>صف</th><th>رقم القيد</th><th>المشكلة</th></tr></thead><tbody>'+bad.slice(0,200).map(x=>'<tr><td '+td+'>'+x.row+'</td><td '+td+'>'+x.id+'</td><td '+td+'>'+escHtml(x.err)+'</td></tr>').join('')+'</tbody></table></div>'; }
+  if(ok.length){ h+='<div style="font-weight:700;color:#10b981;margin:10px 0 6px">هيتربط (أول 100):</div><div class="tbl-wrap" style="max-height:260px;overflow:auto"><table style="width:100%"><thead><tr><th>رقم القيد</th><th>التاريخ</th><th>القيمة</th><th>المشروع</th><th>م.تكلفة</th><th>البند</th></tr></thead><tbody>'+ok.slice(0,100).map(x=>'<tr><td '+td+'>'+x.id+'</td><td '+td+'>'+escHtml(x.cur.entry_date||'')+'</td><td '+td+'>'+(x.cur.total!=null?REP_NUM(+x.cur.total):'')+'</td><td '+td+'>'+escHtml((x.curPj&&x.curPj!==x.pjName?x.curPj+' ← ':'')+x.pjName)+'</td><td '+td+'>'+escHtml(ccLabel(x.cc2||x.cc1,allCostCenters))+'</td><td '+td+'>'+escHtml(x.boq.description)+'</td></tr>').join('')+'</tbody></table></div>'; }
+  const moved=ok.filter(x=>x.curPj&&x.curPj!==x.pjName||!x.curPj).length;
+  if(ok.length) h+='<div style="margin-top:10px;font-size:12px;color:#f59e0b;line-height:1.8">⚠️ الحفظ بيغير المشروع ومركز التكلفة والبند للقيود دي ('+moved+' منهم بينقلوا لمشروع تاني). اتأكد إنك عملت النسخة الاحتياطية للدفتر (SQL step43) قبل ما تكمل.</div>';
+  h+='<div style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button class="btn btn-ghost" onclick="document.getElementById(\'bq-prev\').remove()">إلغاء</button>'+(ok.length?'<button class="btn btn-success" id="bq-go" onclick="bqApply()">💾 تأكيد وحفظ '+ok.length+' قيد</button>':'')+'</div></div>';
+  el.innerHTML=h; document.body.appendChild(el);
+}
+async function bqApply(){
+  const ok=_bqPlan.filter(x=>!x.skip&&!x.err); if(!ok.length) return;
+  const btn=document.getElementById('bq-go'); if(btn){ btn.disabled=true; btn.textContent='جاري الحفظ...'; }
+  let done=0; const fail=[];
+  for(const x of ok){
+    const payload={boq_item_id:x.boq.id,project_id:x.pid,cost_center_id:x.cc1.id,cost_center2_id:x.cc2?x.cc2.id:null};
+    const r=await sb.from('cost_ledger').update(payload).eq('id',x.id).is('boq_item_id',null).select('id');
+    if(r.error||!(r.data&&r.data.length)) fail.push(x.id+(r.error?(' ('+r.error.message+')'):' (اتغير قبل كده)')); else done++;
+  }
+  const el=document.getElementById('bq-prev'); if(el) el.remove();
+  toast('اتربط '+done+' قيد'+(fail.length?' وفشل '+fail.length+': '+fail.slice(0,5).join('، '):''),fail.length?'error':'success');
+  try{ await loadLedger(); }catch(e){}
+  loadBoqAlertCard();
 }
 async function linkBoqFromAlert(id){
   try{
