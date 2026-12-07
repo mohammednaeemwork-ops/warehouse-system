@@ -1026,6 +1026,9 @@ tr:hover td{background:#ffffff05;}
       <div class="page-header"><div><h2>العملاء</h2><p>كل وحدة باسم صاحبها. الكود بيتولد تلقائي والحساب بيتربط بالشجرة بعدين.</p></div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-accent" onclick="openCustomerModal()">➕ عميل جديد</button>
+          <button class="btn btn-ghost" onclick="custCustSheet()">⬇️ نزّل شيت العملاء</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('cust-list-file').click()">⬆️ ارفع شيت العملاء</button>
+          <input type="file" id="cust-list-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'customers','bulk')">
           <button class="btn btn-ghost" onclick="exportCustomers()">📤 تصدير Excel</button>
         </div>
       </div>
@@ -1044,6 +1047,12 @@ tr:hover td{background:#ffffff05;}
       <div class="page-header"><div><h2>حساب العميل</h2><p>المدفوع في كل بند، وتحتهم كل الحركات بتفاصيلها</p></div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-accent" onclick="openEntryModal()">➕ حركة جديدة</button>
+          <button class="btn btn-ghost" onclick="custEntriesTemplate('cust')">⬇️ نزّل شيت الحركات</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('cust-entries-file').click()">⬆️ ارفع شيت الحركات</button>
+          <input type="file" id="cust-entries-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'entries','cust')">
+          <button class="btn btn-ghost" onclick="custDuesSheet('cust')">⬇️ نزّل شيت المستحق</button>
+          <button class="btn btn-ghost" onclick="document.getElementById('cust-dues-file').click()">⬆️ ارفع شيت المستحق</button>
+          <input type="file" id="cust-dues-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'dues','cust')">
           <button class="btn btn-ghost" onclick="exportCustAccount()">📤 تصدير Excel</button>
         </div>
       </div>
@@ -1055,9 +1064,56 @@ tr:hover td{background:#ffffff05;}
       </div>
     </div>
 
-    <div class="page" id="page-cust-report">
-      <div class="page-header"><div><h2>تقارير العملاء</h2><p>مدفوعات كل عميل في البنود، والإجماليات</p></div>
+    <div class="page" id="page-cust-import">
+      <div class="page-header"><div><h2>استيراد حركات</h2><p>نزّل القالب، املا الحركات لأي وحدات، ارفعه — وهتشوف معاينة قبل أي كتابة.</p></div>
         <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" onclick="custEntriesTemplate('bulk')">⬇️ قالب فاضي</button>
+          <button class="btn btn-accent" onclick="document.getElementById('cust-bulk-file').click()">⬆️ ارفع الشيت</button>
+          <input type="file" id="cust-bulk-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'entries','bulk')">
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>أعمدة الشيت</h3></div>
+        <div style="padding:14px;font-size:13px;line-height:2;color:var(--text2)">
+          <div>1) رقم الوحدة — لازم يكون موجود في شاشة العملاء.</div>
+          <div>2) اسم العميل — للعلم بس، بيتجاهل عند الرفع.</div>
+          <div>3) رقم الحركة — سطر جديد يسيبه فاضي، وتعديل حركة موجودة بيكتب رقمها (بيظهر في الشيت اللي بيتنزّل من حساب العميل).</div>
+          <div>4) البند — من القايمة المنسدلة.</div>
+          <div>5) نوع السداد — من القايمة، والمردودات بالسالب.</div>
+          <div>6) التاريخ — تاريخ إكسل عادي أو 2024-05-12. فاضي = تاريخ النهاردة.</div>
+          <div>7) المبلغ — رقم. السالب للمردودات.</div>
+          <div>8) ملاحظات — اختياري.</div>
+          <div style="margin-top:10px;color:var(--text3);font-size:12px">مفيش أي حاجة بتتكتب قبل ما تدوس «طبّق»، والسطور المرفوضة بتظهر بسبابها وبتنزّل في ملف لوحدها.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>شيت المستحق (المستحق لكل عميل في كل بند)</h3>
+          <div class="card-actions">
+            <button class="btn btn-ghost" onclick="custDuesSheet('bulk')">⬇️ نزّل شيت المستحق</button>
+            <button class="btn btn-accent" onclick="document.getElementById('cust-dues-bulk-file').click()">⬆️ ارفع الشيت</button>
+            <input type="file" id="cust-dues-bulk-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'dues','bulk')">
+          </div>
+        </div>
+        <div style="padding:14px;font-size:13px;line-height:2;color:var(--text2)">
+          <div>1) رقم الوحدة — لازم يكون موجود في شاشة العملاء.</div>
+          <div>2) اسم العميل — للعلم، وبيستعمله لو رقم الوحدة لسه مش موجود (بيعمل عميل جديد).</div>
+          <div>3) البند — من القايمة المنسدلة (السبعة بنود).</div>
+          <div>4) السنة — اختياري. 4 أرقام أو فاضي. تفصيلة للعرض بس، مش بتدخل في الحساب.</div>
+          <div>5) المستحق — رقم. الخانة الفاضية معناها «مفيش مستحق» والسطر بيتخطى.</div>
+          <div>6) ملاحظات — اختياري.</div>
+          <div style="margin-top:10px;color:var(--text3);font-size:12px">الشيت بينزل مليان كل العملاء × السبعة بنود وبالمستحق الحالي — تعدّل المبالغ بس وترفعه. مفيش أي حاجة بتتكتب قبل «طبّق».</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page" id="page-cust-report">
+      <div class="page-header"><div><h2>تقارير العملاء</h2><p>لكل عميل في كل بند: المدفوع أو المستحق أو الباقي — والإجماليات</p></div>
+        <div style="display:flex;gap:8px;">
+          <select id="cust-rep-mode" onchange="loadCustReport()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+            <option value="paid">المدفوع</option>
+            <option value="due">المستحق</option>
+            <option value="remain">الباقي</option>
+          </select>
           <button class="btn btn-ghost" onclick="exportCustReport()">📤 تصدير Excel</button>
         </div>
       </div>
@@ -1067,6 +1123,9 @@ tr:hover td{background:#ffffff05;}
     <div class="page" id="page-cust-review">
       <div class="page-header"><div><h2>مراجعة السطور</h2><p>سطور الشيت اللي محتاجة تتظبط — زي ما هي من غير أي تعديل</p></div>
         <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" onclick="custReviewTemplate()">⬇️ نزّل شيت المراجعة</button>
+          <button class="btn btn-accent" onclick="document.getElementById('cust-review-file').click()">⬆️ ارفع الشيت المصحّح</button>
+          <input type="file" id="cust-review-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'review','bulk')">
           <button class="btn btn-ghost" onclick="exportCustReview()">📤 تصدير Excel</button>
         </div>
       </div>
@@ -1332,6 +1391,18 @@ tr:hover td{background:#ffffff05;}
       <div class="form-group"><label>ملاحظات</label><textarea id="cm-notes"></textarea></div>
     </div>
     <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('customer-modal')">إلغاء</button><button class="btn btn-success" onclick="saveCustomer()">💾 حفظ</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="cust-import-modal">
+  <div class="modal" style="width:min(780px,96vw)">
+    <div class="modal-header"><h3>معاينة قبل الكتابة</h3><button class="modal-close" onclick="closeModal('cust-import-modal')">✕</button></div>
+    <div class="modal-body" id="cim-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('cust-import-modal')">إلغاء</button>
+      <button class="btn btn-ghost" id="cim-dl" onclick="custDownloadRejected()" style="display:none">⬇️ نزّل المرفوض</button>
+      <button class="btn btn-success" id="cim-apply" onclick="custApplyImport()">✅ طبّق</button>
+    </div>
   </div>
 </div>
 
@@ -1666,7 +1737,7 @@ function needPerm(mod,act,msg){
 function canLedgerType(t,act){ return can(t==='مستخلص'?'ledger_extracts':'ledger_general',act||'view'); }
 function lgAllowedTypes(act){ return LEDGER_TYPES.filter(t=>canLedgerType(t,act||'view')); }
 const PAGE_MODULE={
-  'customers':'customers','cust-account':'customers','cust-report':'customers','cust-review':'customers',
+  'customers':'customers','cust-account':'customers','cust-report':'customers','cust-review':'customers','cust-import':'customers',
   'coa':'coding','structure':'coding','general-cc':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
   'purchase-orders':'warehouse','bulk-movement':'warehouse','movements':'warehouse','inventory':'warehouse',
   'extracts':'extracts','boqs':'extracts','project-boq':'extracts','vouchers':'extracts','rep-ex':'extracts','cost-reports':'extracts','extract-sheet':'extracts','extract-voucher':'extracts',
@@ -1797,6 +1868,7 @@ const NAV_STRUCTURE=[
   {type:'module', key:'customers-module', icon:'👥', label:'العملاء', children:[
     {page:'customers', icon:'👥', label:'العملاء'},
     {page:'cust-account', icon:'🧾', label:'حساب العميل'},
+    {page:'cust-import', icon:'📥', label:'استيراد حركات'},
     {page:'cust-report', icon:'📊', label:'تقارير العملاء'},
     {page:'cust-review', icon:'⚠️', label:'مراجعة السطور'},
   ]},
@@ -7618,6 +7690,7 @@ function showPage(name){
   if(name==='cust-account'){ if(!allCustomers.length) loadCustomers().then(renderCustAccount); else renderCustAccount(); }
   if(name==='cust-report'){ if(!allCustomers.length) loadCustomers().then(loadCustReport); else loadCustReport(); }
   if(name==='cust-review') loadCustReview();
+  if(name==='cust-import'){ if(!allCustomers.length) loadCustomers(); }
   if(name==='inventory'){ if(!_fresh('inv',30000)) loadInventory(); }
   if(name==='analytics') loadAnalytics();
   if(name==='coa'||(name==='coa-statement'&&!allCOA.length)) loadCOA();
@@ -9790,12 +9863,12 @@ function renderCustReview(){
   var data=(custRevRows||[]).filter(function(r){return !f||(r.review_note||'').indexOf(f)>=0;});
   if(!data.length){box.innerHTML='<div class="empty"><div class="ico">✅</div><p>مفيش سطور بالملاحظة دي</p></div>';return;}
   var h='<div class="cu-rev">'+data.length+' سطر محتاج مراجعة من إجمالي '+(custRevRows||[]).length+'. الأرقام والملاحظات زي ما هي في الشيت — عدّلها في الشيت أو من حساب العميل.</div>';
-  h+='<div class="tbl-wrap"><table><thead><tr><th>سطر الشيت</th><th>رقم الوحدة</th><th>الاسم</th><th>التاريخ</th><th>النوع</th><th>قيمة الوحدة</th><th>الصيانة</th><th>التعديلات</th><th>عمود I</th><th>الملاحظة</th><th>ملاحظات الشيت</th></tr></thead><tbody>';
+  h+='<div class="tbl-wrap"><table><thead><tr><th>سطر الشيت</th><th>رقم الوحدة</th><th>الاسم</th><th>التاريخ</th><th>النوع</th><th>قيمة الوحدة</th><th>الصيانة</th><th>التعديلات</th><th>الملاحظة</th><th>ملاحظات الشيت</th></tr></thead><tbody>';
   data.forEach(function(r){
     h+='<tr><td style="font-family:monospace">'+r.source_row+'</td><td>'+escHtml(r.unit_raw||'—')+'</td><td>'+escHtml(r.name_raw||'')+'</td>'
       +'<td>'+fmtDate(r.entry_date)+'</td><td>'+escHtml(r.pay_type_raw||'—')+'</td>'
       +'<td>'+(r.unit_val!=null?fnum(r.unit_val):'')+'</td><td>'+(r.maint!=null?fnum(r.maint):'')+'</td>'
-      +'<td>'+(r.mods!=null?fnum(r.mods):'')+'</td><td>'+(r.col_i!=null?fnum(r.col_i):'')+'</td>'
+      +'<td>'+(r.mods!=null?fnum(r.mods):'')+'</td>'
       +'<td style="font-size:11px;color:#f59e0b">'+escHtml(r.review_note||'')+'</td>'
       +'<td style="font-size:11px;color:var(--text2)">'+escHtml(r.notes||'')+'</td></tr>';
   });
@@ -9809,6 +9882,840 @@ function exportCustReview(){
     r.unit_val!=null?r.unit_val:'',r.maint!=null?r.maint:'',r.mods!=null?r.mods:'',r.col_i!=null?r.col_i:'',r.review_note||'',r.notes||''];});
   xlsxPretty('سطور-محتاجة-مراجعة.xlsx',[{name:'مراجعة',headers:headers,rows:data}]);
 }
+
+/* =====================================================================
+   v73 — استيراد الحركات والمراجعة من شيت إكسل
+   ===================================================================== */
+var CUST_IMP_HDR=['رقم الوحدة','اسم العميل','رقم الحركة','البند','نوع السداد','التاريخ','المبلغ','ملاحظات'];
+var CUST_REV_HDR=['رقم السطر','رقم الوحدة','الاسم','التاريخ','نوع السداد','قيمة الوحدة','الصيانة','التعديلات','ملاحظات الشيت','سبب المراجعة','الإجراء'];
+var custImpState=null;
+
+function custNorm(s){
+  return String(s==null?'':s)
+    .replace(/[\u00a0\u200e\u200f\u0640]/g,'')
+    .replace(/\s+/g,'')
+    .replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي')
+    .replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));})
+    .toLowerCase();
+}
+function custFindCustomer(unit){
+  var k=custNorm(unit); if(!k)return null;
+  var hits=(allCustomers||[]).filter(function(c){return custNorm(c.unit_no)===k;});
+  if(hits.length===1)return hits[0];
+  if(hits.length>1)return 'AMB';
+  return null;
+}
+function custCellDate(v){
+  if(v==null||v==='')return '';
+  if(Object.prototype.toString.call(v)==='[object Date]'&&!isNaN(v)){
+    return v.getFullYear()+'-'+('0'+(v.getMonth()+1)).slice(-2)+'-'+('0'+v.getDate()).slice(-2);
+  }
+  var s=String(v).trim();
+  var m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if(m)return m[1]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[3]).slice(-2);
+  m=s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+  if(m)return m[3]+'-'+('0'+m[2]).slice(-2)+'-'+('0'+m[1]).slice(-2);
+  return s;
+}
+function custCellNum(v){
+  if(v==null||v==='')return '';
+  if(typeof v==='number')return v;
+  var s=String(v).trim().replace(/,/g,'').replace(/[\u00a0\u066b]/g,'').replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));});
+  var neg=false;
+  if(/^\(.*\)$/.test(s)){neg=true;s=s.slice(1,-1);}
+  if(/-$/.test(s)){neg=true;s=s.replace(/-$/,'');}
+  if(/^-/.test(s)){neg=true;s=s.replace(/^-/,'');}
+  s=s.replace(/\s/g,'');
+  if(s==='')return '';
+  var n=parseFloat(s);
+  if(isNaN(n))return String(v);
+  return neg?-n:n;
+}
+function custIsDate(s){ return /^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+'T00:00:00')); }
+
+/* ---------- بناء الشيت ---------- */
+async function custBuildSheet(filename,sheetName,headers,rows,dropdowns,widths){
+  if(typeof ExcelJS==='undefined'){toast('مكتبة إكسل مش محمّلة — استنى ثانية وحاول تاني','error');return;}
+  var wb=new ExcelJS.Workbook(); var ws=wb.addWorksheet(String(sheetName||'الشيت').slice(0,31));
+  ws.addRow(headers);
+  var hr=ws.getRow(1);
+  hr.font={bold:true,color:{argb:'FFFFFFFF'},name:'Arial',size:11};
+  hr.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1F6FEB'}};
+  hr.alignment={horizontal:'center',vertical:'middle',wrapText:true};
+  hr.height=26;
+  (rows||[]).forEach(function(r){ws.addRow(r);});
+  headers.forEach(function(h,i){ws.getColumn(i+1).width=(widths&&widths[i])||18;});
+  (dropdowns||[]).forEach(function(d){
+    var list=d.list.filter(function(x){return String(x).indexOf(',')<0;});
+    if(!list.length)return;
+    var f='"'+list.join(',')+'"';
+    if(f.length>250)return;
+    for(var r=2;r<=Math.max(rows.length+30,60);r++){
+      ws.getCell(r,d.col).dataValidation={type:'list',allowBlank:true,formulae:[f],showErrorMessage:true,
+        errorTitle:'اختار من القايمة',error:'القيمة لازم تكون من القايمة'};
+    }
+  });
+  var buf=await wb.xlsx.writeBuffer();
+  var blob=new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
+  document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
+}
+
+/* ---------- تنزيل القوالب ---------- */
+async function custEntriesTemplate(mode){
+  await loadCustKinds();
+  var kinds=(allCustKinds||[]).map(function(k){return k.name;});
+  var types=CUST_TYPES.slice();
+  var rows=[],w=[14,26,12,22,18,14,14,30],dd=[{col:4,list:kinds},{col:5,list:types}];
+  if(mode==='cust'){
+    var c=(allCustomers||[]).filter(function(x){return x.id===custViewId;})[0];
+    if(!c){toast('اختار عميل الأول','error');return;}
+    var r=await sb.from('customer_entries').select('*').eq('customer_id',c.id).order('entry_date',{ascending:true}).order('id');
+    if(r.error){toast('تعذّر تحميل الحركات: '+r.error.message,'error');return;}
+    (r.data||[]).forEach(function(e){
+      rows.push([c.unit_no||'',c.name||'',e.id,custKindName(e.kind_id),e.entry_type||'',
+        (e.entry_date||'').slice(0,10),(+e.amount)||0,e.notes||'']);
+    });
+    for(var i=0;i<10;i++)rows.push([c.unit_no||'',c.name||'','','','','','','']);
+    await custBuildSheet('حركات-'+String(c.unit_no||'عميل').replace(/[\\\/:*?"<>|]/g,'-')+'.xlsx','الحركات',CUST_IMP_HDR,rows,dd,w);
+  }else{
+    for(var j=0;j<60;j++)rows.push(['','','','','','','','']);
+    await custBuildSheet('قالب-حركات.xlsx','الحركات',CUST_IMP_HDR,rows,dd,w);
+  }
+  toast('الشيت نزل ✅','success');
+}
+
+async function custReviewTemplate(){
+  if(!(custRevRows||[]).length){toast('مفيش سطور للمراجعة','error');return;}
+  var rows=custRevRows.map(function(r){
+    return [r.source_row,r.unit_raw||'',r.name_raw||'',(r.entry_date||'').slice(0,10),r.pay_type_raw||'',
+      r.unit_val!=null?r.unit_val:'',r.maint!=null?r.maint:'',r.mods!=null?r.mods:'',
+      r.notes||'',r.review_note||'',''];
+  });
+  await custBuildSheet('مراجعة-السطور.xlsx','المراجعة',CUST_REV_HDR,rows,
+    [{col:5,list:CUST_TYPES},{col:11,list:['تصحيح','تم']}],[10,14,26,14,18,14,12,12,30,26,12]);
+  toast('شيت المراجعة نزل — عدّل اللي محتاج تعديل واكتب في عمود الإجراء','success');
+}
+
+/* ---------- قراءة الملف ---------- */
+function custReadFile(ev,kind,mode){
+  var f=ev.target.files&&ev.target.files[0]; ev.target.value='';
+  if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(e){
+    try{
+      var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      var aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+      if(!aoa||!aoa.length){toast('الملف فاضي','error');return;}
+      if(kind==='entries')custPreviewEntries(aoa,mode); else custPreviewReview(aoa);
+    }catch(err){toast('الملف مش مقروء — اتأكد إنه ملف إكسل (.xlsx)','error');}
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+/* ---------- المعاينة والتحقق ---------- */
+function custPreviewEntries(aoa,mode){
+  var kinds=(allCustKinds||[]).map(function(k){return k.name;});
+  var ok=[],rej=[],seen={};
+  for(var i=1;i<aoa.length;i++){
+    var r=aoa[i]||[];
+    var unit=String(r[0]==null?'':r[0]).trim();
+    var name=String(r[1]==null?'':r[1]).trim();
+    var eid=String(r[2]==null?'':r[2]).trim();
+    var kind=String(r[3]==null?'':r[3]).trim();
+    var type=String(r[4]==null?'':r[4]).trim();
+    var date=custCellDate(r[5]);
+    var amt=custCellNum(r[6]);
+    var notes=String(r[7]==null?'':r[7]).trim();
+    if(!unit&&!kind&&!type&&!eid&&(amt===''||amt==null)&&!notes)continue;
+    var rowNo=i+1, why='';
+    var cust=mode==='cust'?(allCustomers||[]).filter(function(x){return x.id===custViewId;})[0]:custFindCustomer(unit);
+    if(mode==='cust'){
+      if(!cust)why='اختار العميل الأول';
+      else if(unit&&custNorm(unit)!==custNorm(cust.unit_no))why='السطر لوحدة تانية — ارفعه من شاشة استيراد الحركات';
+    }else{
+      if(!unit)why='رقم الوحدة فاضي';
+      else if(cust===null)why='رقم الوحدة مش موجود';
+      else if(cust==='AMB')why='رقم الوحدة موجود في أكتر من عميل';
+    }
+    if(!why&&kinds.indexOf(kind)<0)why='البند غير معروف — استخدم واحد من قايمة البنود';
+    if(!why&&!type)why='نوع السداد فاضي';
+    if(!why&&(amt===''||amt==null))why='المبلغ فاضي';
+    if(!why&&typeof amt!=='number')why='المبلغ مش رقم';
+    if(!why&&amt===0)why='المبلغ صفر';
+    if(!why&&date&&!custIsDate(date))why='التاريخ مش مفهوم — استخدم تاريخ إكسل أو 2024-05-12';
+    var key=(cust&&cust!=='AMB'?cust.id:'')+'|'+kind+'|'+type+'|'+date+'|'+amt;
+    if(!why&&!eid){
+      if(seen[key])why='مكرر جوه الشيت (نفس السطر ' + seen[key] + ')';
+      else seen[key]=rowNo;
+    }
+    var o={row:rowNo,unit:unit,name:name,entry_id:eid,kind:kind,type:type,date:date,amount:amt,notes:notes};
+    if(why)rej.push({row:rowNo,unit:unit,reason:why}); else ok.push(o);
+  }
+  custShowPreview('entries',ok,rej,mode);
+}
+
+function custPreviewReview(aoa){
+  var ok=[],rej=[];
+  for(var i=1;i<aoa.length;i++){
+    var r=aoa[i]||[];
+    var src=String(r[0]==null?'':r[0]).trim();
+    var unit=String(r[1]==null?'':r[1]).trim();
+    var name=String(r[2]==null?'':r[2]).trim();
+    var date=custCellDate(r[3]);
+    var type=String(r[4]==null?'':r[4]).trim();
+    var aUnit=custCellNum(r[5]),aMaint=custCellNum(r[6]),aMods=custCellNum(r[7]);
+    var notes=String(r[8]==null?'':r[8]).trim();
+    var action=String(r[10]==null?'':r[10]).trim();
+    if(!src&&!action&&!type)continue;
+    var rowNo=i+1, why='';
+    if(!src)why='رقم السطر فاضي';
+    else if(!/^\d+$/.test(src))why='رقم السطر مش رقم';
+    if(!why&&!action)why='اكتب في عمود الإجراء: تصحيح أو تم';
+    if(!why&&action!=='تصحيح'&&action!=='تم')why='الإجراء لازم يكون «تصحيح» أو «تم»';
+    if(!why&&action==='تصحيح'){
+      if(!type)why='نوع السداد فاضي';
+      var tot=[aUnit,aMaint,aMods].reduce(function(s,v){return s+(typeof v==='number'?v:0);},0);
+      if(!tot)why='السطر مالوش أي مبلغ بعد التصحيح';
+      if(!why&&date&&!custIsDate(date))why='التاريخ مش مفهوم';
+      if(!why){
+        var c=custFindCustomer(unit);
+        if(!unit)why='رقم الوحدة فاضي';
+        else if(c===null)why='رقم الوحدة مش موجود';
+        else if(c==='AMB')why='رقم الوحدة موجود في أكتر من عميل';
+      }
+    }
+    var o={row:rowNo,source_row:src,unit:unit,name:name,date:date,type:type,
+      unit_val:(typeof aUnit==='number'?aUnit:''),maint:(typeof aMaint==='number'?aMaint:''),
+      mods:(typeof aMods==='number'?aMods:''),elec:'',dish:'',notes:notes,action:action};
+    if(why)rej.push({row:rowNo,unit:unit,reason:why}); else ok.push(o);
+  }
+  custShowPreview('review',ok,rej,'bulk');
+}
+
+/* ---------- شاشة المعاينة ---------- */
+function custShowPreview(kind,ok,rej,mode){
+  var ins=0,upd=0;
+  if(kind==='entries'){ ok.forEach(function(o){ if(o.entry_id)upd++; else ins++; }); }
+  else { ok.forEach(function(o){ if(o.action==='تصحيح')ins++; else upd++; }); }
+  custImpState={kind:kind,ok:ok,rej:rej,mode:mode};
+  var body=document.getElementById('cim-body');
+  var h='<div class="cu-grid" style="margin-bottom:12px">'
+    +'<div class="cu-box"><div class="l">سطور الملف</div><div class="v">'+(ok.length+rej.length)+'</div></div>'
+    +(kind==='entries'
+      ? '<div class="cu-box"><div class="l">هتتضاف</div><div class="v cu-tot">'+ins+'</div></div>'
+        +'<div class="cu-box"><div class="l">هتتعدّل</div><div class="v">'+upd+'</div></div>'
+      : '<div class="cu-box"><div class="l">هتتصحح</div><div class="v cu-tot">'+ins+'</div></div>'
+        +'<div class="cu-box"><div class="l">هتتعلم «تم»</div><div class="v">'+upd+'</div></div>')
+    +'<div class="cu-box"><div class="l">مرفوضة</div><div class="v '+(rej.length?'cu-neg':'')+'">'+rej.length+'</div></div>'
+    +'</div>';
+  if(rej.length){
+    h+='<div class="cu-rev">السطور دي مش هتتكتب خالص. صلّحها في الشيت وارفع تاني، أو نزّلها من الزرار اللي تحت.</div>';
+    h+='<div class="tbl-wrap" style="max-height:260px;overflow:auto"><table><thead><tr><th>سطر الملف</th><th>رقم الوحدة</th><th>السبب</th></tr></thead><tbody>';
+    rej.slice(0,200).forEach(function(x){
+      h+='<tr><td style="font-family:monospace">'+x.row+'</td><td>'+escHtml(x.unit||'—')+'</td><td style="color:#f59e0b">'+escHtml(x.reason)+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+    if(rej.length>200)h+='<div style="font-size:11px;color:var(--text3);margin-top:6px">معروض أول 200 — الباقي في الملف اللي هتنزّله.</div>';
+  } else {
+    h+='<div class="msg success" style="margin-bottom:8px">✅ كل السطور سليمة — مفيش مرفوض.</div>';
+  }
+  if(!ok.length)h+='<div class="msg error">مفيش أي سطر صالح يتكتب.</div>';
+  body.innerHTML=h;
+  var apply=document.getElementById('cim-apply');
+  apply.disabled=!ok.length; apply.style.opacity=ok.length?'1':'.5';
+  apply.textContent=kind==='entries'?'✅ طبّق ('+ok.length+' سطر)':'✅ طبّق التصحيح ('+ok.length+' سطر)';
+  var dl=document.getElementById('cim-dl');
+  dl.style.display=rej.length?'inline-flex':'none';
+  openModal('cust-import-modal');
+}
+
+function custDownloadRejected(){
+  var st=custImpState; if(!st||!st.rej.length)return;
+  var hdr=st.kind==='entries'?['سطر الملف','رقم الوحدة','السبب']:['سطر الملف','رقم الوحدة','السبب'];
+  var rows=st.rej.map(function(x){return [x.row,x.unit||'',x.reason];});
+  xlsxPretty('سطور-مرفوضة.xlsx',[{name:'مرفوض',headers:hdr,rows:rows}]);
+}
+
+async function custApplyImport(){
+  var st=custImpState; if(!st||!st.ok.length)return;
+  if(!needPerm('customers','add'))return;
+  var btn=document.getElementById('cim-apply');
+  var old=btn.textContent; btn.disabled=true; btn.textContent='بيتطبّق...';
+  try{
+    var res=null,r;
+    if(st.kind==='entries'){
+      r=await sb.rpc('cust_apply_entries',{p_rows:st.ok,p_customer_id:(st.mode==='cust'?custViewId:null)});
+      if(r.error)throw r.error;
+      res=r.data||{};
+      toast('اتضاف '+(res.inserted||0)+' حركة واتعدل '+(res.updated||0),'success');
+    }else{
+      r=await sb.rpc('cust_apply_review',{p_rows:st.ok,p_batch:(st.batch||null)});
+      if(r.error)throw r.error;
+      res=r.data||{};
+      toast('اتصلح '+(res.fixed||0)+' سطر واتعلم «تم» '+(res.marked||0),'success');
+    }
+    var srej=(res&&res.rejected)||[];
+    if(srej.length){
+      custImpState.rej=custImpState.rej.concat(srej.map(function(x){return {row:x.row,unit:'',reason:'من السيرفر: '+x.reason};}));
+      toast('فيه '+srej.length+' سطر رفضه السيرفر — شوف الجدول','error');
+      custShowPreview(st.kind,[],custImpState.rej,st.mode);
+      btn.disabled=false; btn.textContent=old;
+      return;
+    }
+    closeModal('cust-import-modal');
+    custImpState=null;
+    await loadCustomers();
+    if(st.kind==='entries'){ if(custViewId)await loadCustAgg(); renderCustAccount(); }
+    else { await loadCustReview(); }
+  }catch(err){
+    toast('خطأ: '+((err&&err.message)||err),'error');
+    btn.disabled=false; btn.textContent=old;
+  }
+}
+
+
+/* ===================== v74 overrides ===================== */
+async function loadCustomers(){
+  var box=document.getElementById('customers-table');
+  var r=await sb.from('customers').select('*').order('unit_no');
+  if(r.error){ if(box) box.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>'+escHtml(r.error.message)+'</p></div>'; return; }
+  allCustomers=r.data||[];
+  await loadCustKinds(); await loadCustAgg(); await loadCustDues();
+  _stamp.cust=Date.now();
+  custFillLists(); renderCustomersTable();
+}
+
+async function renderCustAccount(){
+  var root=document.getElementById('ca-root'); if(!root)return;
+  var c=(allCustomers||[]).filter(function(x){return x.id===custViewId;})[0];
+  if(!c){root.innerHTML='<div class="empty"><div class="ico">🧾</div><p>اختار عميل من القايمة فوق</p></div>';return;}
+  var inp=document.getElementById('ca-search'); if(inp)inp.value=custLabel(c);
+  root.innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  await loadCustKinds(); await loadCustDues();
+  var r=await sb.from('customer_entries').select('*').eq('customer_id',c.id).order('entry_date',{ascending:true}).order('id');
+  if(r.error){root.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>'+escHtml(r.error.message)+'</p></div>';return;}
+  var rows=r.data||[];
+  var byKind={},tot=0;
+  rows.forEach(function(e){byKind[e.kind_id]=(byKind[e.kind_id]||0)+(+e.amount||0);tot+=(+e.amount||0);});
+  var dagg=custDuesAgg[c.id]||{kinds:{},total:0};
+  var dueTot=0,dueAny=false;
+  (allCustKinds||[]).forEach(function(k){var v=dagg.kinds[k.id]; if(v!=null){dueTot+=v;dueAny=true;}});
+  var h='<div class="cu-grid">'
+    +'<div class="cu-box"><div class="l">رقم الوحدة</div><div class="v">'+escHtml(c.unit_no||'')+'</div></div>'
+    +'<div class="cu-box"><div class="l">اسم العميل</div><div class="v" style="font-size:13px">'+escHtml(c.name||'')+'</div></div>'
+    +'<div class="cu-box"><div class="l">المشروع</div><div class="v" style="font-size:13px">'+escHtml(custProjName(c.project_id))+'</div></div>'
+    +'<div class="cu-box"><div class="l">سعر الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_price!=null?fnum(c.unit_price):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">إجمالي المستحق</div><div class="v '+(dueAny?'cu-tot':'')+'">'+(dueAny?fnum(dueTot):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v '+(tot<0?'cu-neg':'')+'">'+fnum(tot)+'</div></div>'
+    +'<div class="cu-box"><div class="l">الباقي</div><div class="v" style="'+(dueAny&&(dueTot-tot)<0?'color:#ef4444':'')+'">'+(dueAny?fnum(dueTot-tot):'—')+'</div></div>'
+    +'</div>';
+  if(c.is_unassigned) h+='<div class="cu-rev">العميل ده مخصص للسطور اللي ملهاش رقم وحدة في الشيت — راجعها من شاشة "مراجعة السطور".</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">المستحق لكل بند — «—» معناها مفيش مستحق متسجل. اضغط ✏️ تكتب أو تعدّل مستحق البند.</div>';
+  h+='<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>البند</th><th>المستحق</th><th>المدفوع</th><th>الباقي</th><th>عدد الحركات</th><th></th></tr></thead><tbody>';
+  (allCustKinds||[]).forEach(function(k){
+    var s=byKind[k.id]||0;
+    var dv=dagg.kinds[k.id]; var due=(dv==null?null:dv); var rem=(due==null?null:due-s);
+    h+='<tr><td style="font-weight:600">'+escHtml(k.name)+'</td>'
+      +'<td style="font-weight:700">'+(due==null?'—':fnum(due))+'</td>'
+      +'<td class="'+(s<0?'cu-neg':'')+'" style="font-weight:700">'+fnum(s)+'</td>'
+      +'<td class="'+((rem!=null&&rem<0)?'cu-neg':'')+'" style="font-weight:700">'+(rem==null?'—':fnum(rem))+'</td>'
+      +'<td>'+rows.filter(function(e){return String(e.kind_id)===String(k.id);}).length+'</td>'
+      +'<td><button class="btn btn-ghost btn-sm" onclick="custEditDue('+c.id+','+k.id+')">✏️</button></td></tr>';
+  });
+  h+='<tr style="background:var(--bg3)"><td style="font-weight:900">الإجمالي</td>'
+    +'<td style="font-weight:900">'+(dueAny?fnum(dueTot):'—')+'</td>'
+    +'<td style="font-weight:900">'+fnum(tot)+'</td>'
+    +'<td style="font-weight:900">'+(dueAny?fnum(dueTot-tot):'—')+'</td>'
+    +'<td>'+rows.length+'</td><td></td></tr>';
+  h+='</tbody></table></div>';
+  if(!rows.length){ h+='<div class="empty"><div class="ico">🧾</div><p>مفيش حركات على العميل ده</p></div>'; }
+  else{
+    h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>النوع</th><th>المبلغ</th><th>مرجع</th><th>ملاحظات</th><th>سطر الشيت</th><th></th></tr></thead><tbody>';
+    rows.slice().reverse().forEach(function(e){
+      h+='<tr><td>'+fmtDate(e.entry_date)+'</td><td>'+escHtml(custKindName(e.kind_id))+'</td><td>'+escHtml(e.entry_type||'')+'</td>'
+        +'<td class="'+((+e.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(e.amount)+'</td>'
+        +'<td>'+escHtml(e.reference||'-')+'</td><td style="font-size:12px;color:var(--text2)">'+escHtml(e.notes||'-')+'</td>'
+        +'<td style="font-size:11px;color:var(--text3)">'+(e.source_row||'-')+'</td>'
+        +'<td><button class="btn btn-danger btn-sm" onclick="deleteEntry('+e.id+')">🗑️</button></td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  root.innerHTML=h;
+}
+
+function custReadFile(ev,kind,mode){
+  var f=ev.target.files&&ev.target.files[0]; ev.target.value='';
+  if(!f)return;
+  var rd=new FileReader();
+  rd.onload=function(e){
+    try{
+      var wb=XLSX.read(new Uint8Array(e.target.result),{type:'array',cellDates:true});
+      var ws=wb.Sheets[wb.SheetNames[0]];
+      var aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
+      if(!aoa||!aoa.length){toast('الملف فاضي','error');return;}
+      if(kind==='entries')custPreviewEntries(aoa,mode);
+      else if(kind==='dues')custPreviewDues(aoa);
+      else if(kind==='customers')custPreviewCustomers(aoa);
+      else custPreviewReview(aoa);
+    }catch(err){toast('الملف مش مقروء — اتأكد إنه ملف إكسل (.xlsx)','error');}
+  };
+  rd.readAsArrayBuffer(f);
+}
+
+
+async function custApplyImport(){
+  var st=custImpState; if(!st||!st.ok.length)return;
+  if(st.kind==='dues')return custApplyDues();
+  if(st.kind==='customers')return custApplyCustomers();
+  if(!needPerm('customers','add'))return;
+  var btn=document.getElementById('cim-apply');
+  var old=btn.textContent; btn.disabled=true; btn.textContent='بيتطبّق...';
+  try{
+    var res=null,r;
+    if(st.kind==='entries'){
+      r=await sb.rpc('cust_apply_entries',{p_rows:st.ok,p_customer_id:(st.mode==='cust'?custViewId:null)});
+      if(r.error)throw r.error;
+      res=r.data||{};
+      toast('اتضاف '+(res.inserted||0)+' حركة واتعدل '+(res.updated||0),'success');
+    }else{
+      r=await sb.rpc('cust_apply_review',{p_rows:st.ok,p_batch:(st.batch||null)});
+      if(r.error)throw r.error;
+      res=r.data||{};
+      toast('اتصلح '+(res.fixed||0)+' سطر واتعلم «تم» '+(res.marked||0),'success');
+    }
+    var srej=(res&&res.rejected)||[];
+    if(srej.length){
+      custImpState.rej=custImpState.rej.concat(srej.map(function(x){return {row:x.row,unit:'',reason:'من السيرفر: '+x.reason};}));
+      toast('فيه '+srej.length+' سطر رفضه السيرفر — شوف الجدول','error');
+      custShowPreview(st.kind,[],custImpState.rej,st.mode);
+      btn.disabled=false; btn.textContent=old;
+      return;
+    }
+    closeModal('cust-import-modal');
+    custImpState=null;
+    await loadCustomers();
+    if(st.kind==='entries'){ if(custViewId)await loadCustAgg(); renderCustAccount(); }
+    else { await loadCustReview(); }
+  }catch(err){
+    toast('خطأ: '+((err&&err.message)||err),'error');
+    btn.disabled=false; btn.textContent=old;
+  }
+}
+
+
+/* =====================================================================
+   v74 — المستحق لكل عميل على كل بند + الشيت اللي بيتنزّل ويترفع
+   ===================================================================== */
+var CUST_DUE_HDR=['رقم الوحدة','اسم العميل','البند','السنة','المستحق','ملاحظات'];
+var CUST_LIST_HDR=['رقم الوحدة','اسم العميل','المشروع','التليفون','سعر الوحدة'];
+var custDuesAll=[],custDuesAgg={},custRepMode='paid';
+
+function custDuesBuild(){
+  custDuesAgg={};
+  (custDuesAll||[]).forEach(function(d){
+    var a=custDuesAgg[d.customer_id]||(custDuesAgg[d.customer_id]={total:0,kinds:{}});
+    a.total+=(+d.amount||0);
+    a.kinds[d.kind_id]=(a.kinds[d.kind_id]||0)+(+d.amount||0);
+  });
+}
+async function loadCustDues(){
+  var data=[],from=0;
+  while(true){
+    var r=await sb.from('customer_dues').select('customer_id,kind_id,due_year,amount').order('id').range(from,from+999);
+    if(r.error)break;
+    var page=r.data||[]; data=data.concat(page);
+    if(page.length<1000)break; from+=1000;
+  }
+  custDuesAll=data; custDuesBuild();
+}
+function custDueOf(cid,kid){
+  var a=custDuesAgg[cid]; if(!a)return null;
+  var v=a.kinds[kid]; return (v==null?null:v);
+}
+
+/* ---------- تعديل مستحق بند واحد من الكارت ---------- */
+async function custEditDue(cid,kid){
+  if(!needPerm('customers','edit'))return;
+  var k=(allCustKinds||[]).filter(function(x){return String(x.id)===String(kid);})[0]||{};
+  var cur=custDueOf(cid,kid);
+  var v=prompt('المستحق على بند «'+(k.name||'')+'»\nسيبه فاضي لو مفيش مستحق (هيتشال):',cur!=null?cur:'');
+  if(v===null)return;
+  v=String(v).trim();
+  var r0=await sb.from('customer_dues').select('id').eq('customer_id',cid).eq('kind_id',kid).is('due_year',null);
+  if(r0.error){toast('خطأ: '+r0.error.message,'error');return;}
+  var row=(r0.data||[])[0], res;
+  if(v===''){
+    if(!row){toast('مفيش مستحق متسجل على البند ده','info');return;}
+    res=await sb.from('customer_dues').delete().eq('id',row.id);
+  }else{
+    var amt=custCellNum(v);
+    if(typeof amt!=='number'||amt<0){toast('المستحق لازم رقم ومش سالب','error');return;}
+    res=row?await sb.from('customer_dues').update({amount:amt}).eq('id',row.id)
+           :await sb.from('customer_dues').insert({customer_id:cid,kind_id:kid,due_year:null,amount:amt});
+  }
+  if(res.error){toast('خطأ: '+res.error.message,'error');return;}
+  toast('تم ✅','success');
+  await loadCustomers(); await renderCustAccount();
+}
+
+/* ---------- تنزيل شيت المستحق ---------- */
+async function custDuesSheet(mode){
+  await loadCustKinds(); await loadCustDues();
+  var kinds=(allCustKinds||[]).map(function(k){return k.name;});
+  var custs=(allCustomers||[]).slice();
+  if(mode==='cust'){
+    custs=custs.filter(function(x){return x.id===custViewId;});
+    if(!custs.length){toast('اختار عميل الأول','error');return;}
+  }
+  var rows=[];
+  custs.forEach(function(c){
+    (allCustKinds||[]).forEach(function(k){
+      var cur=custDueOf(c.id,k.id);
+      rows.push([c.unit_no||'',c.name||'',k.name,'',cur!=null?cur:'','']);
+    });
+  });
+  await custBuildSheet(mode==='cust'?('مستحق-'+(custs[0].unit_no||'عميل')+'.xlsx'):'شيت-المستحق.xlsx','المستحق',CUST_DUE_HDR,rows,
+    [{col:3,list:kinds}],[14,26,30,10,16,26]);
+  toast('الشيت نزل ✅ — اكتب المبالغ في عمود «المستحق» وارفعه','success');
+}
+
+/* ---------- تنزيل شيت العملاء ---------- */
+async function custCustSheet(){
+  await loadCustKinds();
+  var projs=(allProjects||[]).map(function(p){return p.name;});
+  var rows=(allCustomers||[]).map(function(c){
+    return [c.unit_no||'',c.name||'',custProjName(c.project_id),c.phone||'',c.unit_price!=null?c.unit_price:''];
+  });
+  for(var i=0;i<20;i++)rows.push(['','','','','']);
+  await custBuildSheet('شيت-العملاء.xlsx','العملاء',CUST_LIST_HDR,rows,[{col:3,list:projs}],[14,26,34,16,16]);
+  toast('الشيت نزل ✅ — عدّل أو زوّد سطور وارفعه','success');
+}
+
+/* ---------- معاينة المستحق ---------- */
+function custDuesCols(aoa){
+  for(var i=0;i<Math.min(aoa.length,6);i++){
+    var r=aoa[i]||[],m={};
+    r.forEach(function(cell,j){
+      var t=custNorm(cell); if(!t)return;
+      if(m.unit==null&&(t.indexOf('رقمالوحده')>=0||t.indexOf('الوحده')>=0))m.unit=j;
+      else if(m.name==null&&(t.indexOf('اسمالعميل')>=0||t==='الاسم'))m.name=j;
+      else if(m.kind==null&&t.indexOf('البند')>=0)m.kind=j;
+      else if(m.year==null&&t.indexOf('السنه')>=0)m.year=j;
+      else if(m.amount==null&&(t.indexOf('المستحق')>=0||t.indexOf('المبلغ')>=0))m.amount=j;
+      else if(m.notes==null&&t.indexOf('ملاحظات')>=0)m.notes=j;
+    });
+    if(m.unit!=null&&m.kind!=null&&m.amount!=null)return {cols:m,hi:i};
+  }
+  return null;
+}
+function custPreviewDues(aoa){
+  var found=custDuesCols(aoa);
+  if(!found){toast('الشيت مش زي القالب — لازم يكون فيه أعمدة: رقم الوحدة، البند، المستحق','error');return;}
+  var cols=found.cols;
+  var knorm={}; (allCustKinds||[]).forEach(function(k){knorm[custNorm(k.name)]=k.name;});
+  var ok=[],rej=[],seen={},skipped=0;
+  for(var r=found.hi+1;r<aoa.length;r++){
+    var row=aoa[r]||[], rowNo=r+1;
+    var unit=String(row[cols.unit]==null?'':row[cols.unit]).trim();
+    var name=cols.name!=null?String(row[cols.name]==null?'':row[cols.name]).trim():'';
+    var kindRaw=cols.kind!=null?String(row[cols.kind]==null?'':row[cols.kind]).trim():'';
+    var yearRaw=cols.year!=null?String(row[cols.year]==null?'':row[cols.year]).trim():'';
+    var amtRaw=cols.amount!=null?row[cols.amount]:'';
+    var notes=cols.notes!=null?String(row[cols.notes]==null?'':row[cols.notes]).trim():'';
+    if(!unit&&!kindRaw&&!name&&(amtRaw===''||amtRaw==null)){skipped++;continue;}
+    var amt=custCellNum(amtRaw);
+    if(amt===''){skipped++;continue;}
+    var why='', kind=knorm[custNorm(kindRaw)]||'', year='';
+    if(!kind)why='البند غير معروف — استخدم واحد من قايمة البنود';
+    else if(typeof amt!=='number')why='المستحق لازم يكون رقم';
+    else if(amt<0)why='المستحق مينفعش يكون سالب';
+    if(!why&&yearRaw!==''){var y=String(custCellNum(yearRaw)); if(!/^\d{4}$/.test(y))why='السنة لازم تكون 4 أرقام أو فاضية'; else year=y;}
+    if(!why){
+      if(!unit&&!name)why='مفيش رقم وحدة ولا اسم عميل';
+      else if(unit){
+        var c=custFindCustomer(unit);
+        if(c==='AMB')why='رقم الوحدة موجود في أكتر من عميل';
+        else if(!c&&!name)why='رقم الوحدة مش موجود ومفيش اسم عميل';
+      }
+    }
+    if(!why){
+      var key=custNorm(unit)+'|'+custNorm(kind)+'|'+year;
+      if(seen[key])why='مكرر جوه الشيت'; else seen[key]=1;
+    }
+    if(why)rej.push({row:rowNo,unit:unit,reason:why});
+    else ok.push({row:rowNo,unit:unit,name:name,kind:kind,year:year,amount:amt,notes:notes});
+  }
+  custImpState={kind:'dues',ok:ok,rej:rej,mode:'bulk',skipped:skipped};
+  custPreviewRender('dues',ok,rej,skipped);
+}
+
+/* ---------- معاينة العملاء ---------- */
+function custListCols(aoa){
+  for(var i=0;i<Math.min(aoa.length,6);i++){
+    var r=aoa[i]||[],m={};
+    r.forEach(function(cell,j){
+      var t=custNorm(cell); if(!t)return;
+      if(m.unit==null&&(t.indexOf('رقمالوحده')>=0||t.indexOf('الوحده')>=0))m.unit=j;
+      else if(m.name==null&&(t.indexOf('اسمالعميل')>=0||t==='الاسم'))m.name=j;
+      else if(m.proj==null&&t.indexOf('المشروع')>=0)m.proj=j;
+      else if(m.phone==null&&(t.indexOf('التليفون')>=0||t.indexOf('الموبايل')>=0||t.indexOf('الهاتف')>=0))m.phone=j;
+      else if(m.price==null&&(t.indexOf('سعرالوحده')>=0||t.indexOf('السعر')>=0))m.price=j;
+    });
+    if(m.unit!=null&&m.name!=null)return {cols:m,hi:i};
+  }
+  return null;
+}
+function custFindCustomerProj(unit,projName){
+  var k=custNorm(unit); if(!k)return null;
+  var hits=(allCustomers||[]).filter(function(c){return custNorm(c.unit_no)===k;});
+  if(projName){var pk=custNorm(projName); hits=hits.filter(function(c){return custNorm(custProjName(c.project_id))===pk;});}
+  if(hits.length===1)return hits[0];
+  if(hits.length>1)return 'AMB';
+  return null;
+}
+function custProjByName(txt){
+  var k=custNorm(txt); if(!k)return null;
+  var hit=(allProjects||[]).filter(function(p){return custNorm(p.name)===k;})[0];
+  if(hit)return hit;
+  hit=(allProjects||[]).filter(function(p){return custNorm(p.name).indexOf(k)>=0;})[0];
+  return hit||null;
+}
+function custPreviewCustomers(aoa){
+  var found=custListCols(aoa);
+  if(!found){toast('الشيت مش زي القالب — لازم يكون فيه عمودين على الأقل: رقم الوحدة، اسم العميل','error');return;}
+  var cols=found.cols, ok=[],rej=[],seen={},skipped=0;
+  for(var r=found.hi+1;r<aoa.length;r++){
+    var row=aoa[r]||[], rowNo=r+1;
+    var unit=String(row[cols.unit]==null?'':row[cols.unit]).trim();
+    var name=cols.name!=null?String(row[cols.name]==null?'':row[cols.name]).trim():'';
+    var proj=cols.proj!=null?String(row[cols.proj]==null?'':row[cols.proj]).trim():'';
+    var phone=cols.phone!=null?String(row[cols.phone]==null?'':row[cols.phone]).trim():'';
+    var priceRaw=cols.price!=null?row[cols.price]:'';
+    if(!unit&&!name&&!proj&&!phone&&(priceRaw===''||priceRaw==null)){skipped++;continue;}
+    var why='';
+    if(!unit)why='من غير رقم وحدة';
+    var price='';
+    if(!why&&priceRaw!==''&&priceRaw!=null){
+      var p=custCellNum(priceRaw);
+      if(typeof p!=='number')why='سعر الوحدة لازم يكون رقم';
+      else if(p<0)why='سعر الوحدة مينفعش يكون سالب';
+      else price=p;
+    }
+    var pid=null;
+    if(!why&&proj){
+      var pr=custProjByName(proj);
+      if(!pr)why='المشروع غير معروف — لازم يكون من قايمة المشاريع'; else pid=pr.id;
+    }
+    var ex=null;
+    if(!why){
+      ex=custFindCustomerProj(unit,proj);
+      if(ex==='AMB')why='رقم الوحدة مكرر — اكتب اسم المشروع في العمود التالت';
+      else if(!ex&&!name)why='عميل جديد من غير اسم';
+    }
+    if(!why){
+      var key=custNorm(unit);
+      if(seen[key])why='مكرر جوه الشيت — نفس رقم الوحدة اتكرر'; else seen[key]=1;
+    }
+    if(why){rej.push({row:rowNo,unit:unit,reason:why});continue;}
+    var patch={},label=[];
+    if(ex){
+      if(name&&name!==(ex.name||'')){patch.name=name;label.push('الاسم: '+(ex.name||'—')+' ← '+name);}
+      if(pid!=null&&String(pid)!==String(ex.project_id||'')){patch.project_id=pid;label.push('المشروع: '+custProjName(ex.project_id)+' ← '+custProjName(pid));}
+      if(phone&&phone!==(ex.phone||'')){patch.phone=phone;label.push('التليفون: '+(ex.phone||'—')+' ← '+phone);}
+      if(price!==''){
+        var oldp=(ex.unit_price==null?null:+ex.unit_price);
+        if(oldp===null||oldp!==price){patch.unit_price=price;label.push('سعر الوحدة: '+(oldp==null?'—':fnum(oldp))+' ← '+fnum(price));}
+      }
+      if(!label.length){skipped++;continue;}
+      ok.push({row:rowNo,act:'upd',id:ex.id,unit:unit,name:name||ex.name,patch:patch,label:label.join(' | ')});
+    }else{
+      ok.push({row:rowNo,act:'ins',unit:unit,name:name,proj_id:pid,phone:phone||null,price:(price===''?null:price),
+        label:'عميل جديد'+(pid!=null?' — '+custProjName(pid):'')+(price!==''?' — سعر '+fnum(price):'')});
+    }
+  }
+  custImpState={kind:'customers',ok:ok,rej:rej,mode:'bulk',skipped:skipped};
+  custPreviewRender('customers',ok,rej,skipped);
+}
+
+/* ---------- شاشة المعاينة (المستحق والعملاء) ---------- */
+function custPreviewRender(kind,ok,rej,skipped){
+  var body=document.getElementById('cim-body');
+  var ins=ok.filter(function(o){return o.act==='ins';}).length;
+  var upd=ok.filter(function(o){return o.act!=='ins';}).length;
+  var h='<div class="cu-grid" style="margin-bottom:12px">'
+    +'<div class="cu-box"><div class="l">سطور هتتكتب</div><div class="v cu-tot">'+ok.length+'</div></div>'
+    +(kind==='customers'
+      ? '<div class="cu-box"><div class="l">عملاء جدد</div><div class="v">'+ins+'</div></div>'
+        +'<div class="cu-box"><div class="l">تعديلات</div><div class="v">'+upd+'</div></div>'
+      : '<div class="cu-box"><div class="l">سطور فاضية اتخطت</div><div class="v">'+(skipped||0)+'</div></div>')
+    +'<div class="cu-box"><div class="l">مرفوضة</div><div class="v '+(rej.length?'cu-neg':'')+'">'+rej.length+'</div></div>'
+    +'</div>';
+  if(ok.length){
+    var hdr=kind==='customers'
+      ? ['سطر الملف','رقم الوحدة','الحالة','اللي هيتغير']
+      : ['سطر الملف','رقم الوحدة','الاسم','البند','السنة','المستحق'];
+    h+='<div class="tbl-wrap" style="max-height:240px;overflow:auto"><table><thead><tr>'+hdr.map(function(x){return '<th>'+x+'</th>';}).join('')+'</tr></thead><tbody>';
+    ok.slice(0,200).forEach(function(o){
+      if(kind==='customers'){
+        h+='<tr><td style="font-family:monospace">'+o.row+'</td><td>'+escHtml(o.unit)+'</td>'
+          +'<td>'+(o.act==='ins'?'<b style="color:#22c55e">جديد</b>':'تعديل')+'</td><td style="font-size:12px">'+escHtml(o.label)+'</td></tr>';
+      }else{
+        h+='<tr><td style="font-family:monospace">'+o.row+'</td><td>'+escHtml(o.unit||'—')+'</td><td>'+escHtml(o.name||'—')+'</td>'
+          +'<td>'+escHtml(o.kind)+'</td><td>'+escHtml(o.year||'')+'</td><td style="font-weight:700">'+fnum(o.amount)+'</td></tr>';
+      }
+    });
+    h+='</tbody></table></div>';
+    if(ok.length>200)h+='<div style="font-size:11px;color:var(--text3);margin-top:6px">معروض أول 200 سطر — كله هيتكتب.</div>';
+  }
+  if(rej.length){
+    h+='<div class="cu-rev" style="margin-top:10px">السطور دي مش هتتكتب خالص. صلّحها في الشيت وارفع تاني، أو نزّلها من الزرار اللي تحت.</div>';
+    h+='<div class="tbl-wrap" style="max-height:220px;overflow:auto"><table><thead><tr><th>سطر الملف</th><th>رقم الوحدة</th><th>السبب</th></tr></thead><tbody>';
+    rej.slice(0,200).forEach(function(x){
+      h+='<tr><td style="font-family:monospace">'+x.row+'</td><td>'+escHtml(x.unit||'—')+'</td><td style="color:#f59e0b">'+escHtml(x.reason)+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }else{
+    h+='<div class="msg success" style="margin-top:10px">✅ كل السطور سليمة — مفيش مرفوض.</div>';
+  }
+  if(!ok.length)h+='<div class="msg error">مفيش أي سطر صالح يتكتب.</div>';
+  body.innerHTML=h;
+  var apply=document.getElementById('cim-apply');
+  apply.disabled=!ok.length; apply.style.opacity=ok.length?'1':'.5';
+  apply.textContent=kind==='customers'?'✅ طبّق ('+ok.length+' سطر)':'✅ طبّق المستحق ('+ok.length+' سطر)';
+  var dl=document.getElementById('cim-dl');
+  dl.style.display=rej.length?'inline-flex':'none';
+  openModal('cust-import-modal');
+}
+
+/* ---------- تطبيق رفع المستحق ---------- */
+async function custApplyDues(){
+  var st=custImpState; if(!st||!st.ok.length)return;
+  if(!needPerm('customers','add'))return;
+  var btn=document.getElementById('cim-apply'); var old=btn.textContent;
+  btn.disabled=true; btn.textContent='بيتطبّق...';
+  try{
+    var r=await sb.rpc('cust_apply_dues',{p_rows:st.ok});
+    if(r.error)throw r.error;
+    var res=r.data||{}, srej=res.rejected||[];
+    if(srej.length){
+      st.rej=st.rej.concat(srej.map(function(x){return {row:x.row,unit:'',reason:'من السيرفر: '+x.reason};}));
+      toast('فيه '+srej.length+' سطر رفضه السيرفر — شوف الجدول','error');
+      custPreviewRender('dues',[],st.rej,0);
+      btn.disabled=false; btn.textContent=old; return;
+    }
+    closeModal('cust-import-modal'); custImpState=null;
+    toast('اتحفظ '+(res.dues||0)+' مستحق'+((res.customers||0)?(' واتعمل '+(res.customers)+' عميل جديد'):''),'success');
+    await loadCustomers();
+    if(custViewId)await renderCustAccount();
+  }catch(err){
+    toast('خطأ: '+((err&&err.message)||err),'error');
+    btn.disabled=false; btn.textContent=old;
+  }
+}
+
+/* ---------- تطبيق رفع العملاء ---------- */
+async function custApplyCustomers(){
+  var st=custImpState; if(!st||!st.ok.length)return;
+  if(!needPerm('customers','add'))return;
+  var btn=document.getElementById('cim-apply'); var old=btn.textContent;
+  btn.disabled=true; btn.textContent='بيتطبّق...';
+  var ins=0,upd=0,fail=[];
+  try{
+    for(var i=0;i<st.ok.length;i++){
+      var o=st.ok[i], r;
+      if(o.act==='ins'){
+        r=await sb.from('customers').insert({unit_no:o.unit,name:o.name,project_id:o.proj_id,phone:o.phone,unit_price:o.price});
+        if(r.error)fail.push({row:o.row,unit:o.unit,reason:r.error.message}); else ins++;
+      }else{
+        r=await sb.from('customers').update(o.patch).eq('id',o.id);
+        if(r.error)fail.push({row:o.row,unit:o.unit,reason:r.error.message}); else upd++;
+      }
+    }
+    if(fail.length){
+      st.rej=st.rej.concat(fail.map(function(x){return {row:x.row,unit:x.unit,reason:'من السيرفر: '+x.reason};}));
+      toast('اتكتب '+ins+' جديد و'+upd+' تعديل، وفشل '+fail.length+' — شوف الجدول','error');
+      custPreviewRender('customers',[],st.rej,0);
+      btn.disabled=false; btn.textContent=old;
+      await loadCustomers();
+      return;
+    }
+    closeModal('cust-import-modal'); custImpState=null;
+    toast('اتضاف '+ins+' عميل واتعدل '+upd,'success');
+    await loadCustomers();
+  }catch(err){
+    toast('خطأ: '+((err&&err.message)||err),'error');
+    btn.disabled=false; btn.textContent=old;
+  }
+}
+
+/* ---------- تقرير العملاء بالمستحق/المدفوع/الباقي ---------- */
+function custRepModeNow(){
+  var el=document.getElementById('cust-rep-mode');
+  return (el&&el.value)||'paid';
+}
+function custRepVal(cid,kid,mode){
+  var a=custAgg[cid]||{kinds:{}};
+  var d=custDuesAgg[cid]||{kinds:{}};
+  var paid=a.kinds[kid]||0;
+  var due=(d.kinds[kid]==null?null:d.kinds[kid]);
+  if(mode==='due')return due;
+  if(mode==='remain')return (due==null?null:due-paid);
+  return paid;
+}
+function custRepRowsMode(mode){
+  var out=[];
+  (allCustomers||[]).forEach(function(c){
+    var a=custAgg[c.id]||{n:0}, d=custDuesAgg[c.id];
+    if(!(a.n>0)&&!d)return;
+    var row={unit:c.unit_no||'',name:c.name||'',proj:custProjName(c.project_id),vals:{},total:0,any:false};
+    (allCustKinds||[]).forEach(function(k){
+      var v=custRepVal(c.id,k.id,mode);
+      row.vals[k.id]=v;
+      if(v!=null){row.total+=v;row.any=true;}
+    });
+    out.push(row);
+  });
+  return out;
+}
+function loadCustReport(){
+  var box=document.getElementById('cust-report-root'); if(!box)return;
+  var mode=custRepModeNow();
+  var rows=custRepRowsMode(mode);
+  if(!rows.length){box.innerHTML='<div class="empty"><div class="ico">📊</div><p>مفيش داتا لسه</p></div>';return;}
+  var h='<div class="tbl-wrap"><table><thead><tr><th>رقم الوحدة</th><th>اسم العميل</th><th>المشروع</th>'
+    +(allCustKinds||[]).map(function(k){return '<th>'+escHtml(k.name)+'</th>';}).join('')
+    +'<th>الإجمالي</th></tr></thead><tbody>';
+  var tcol={},gt=0;
+  rows.forEach(function(r){
+    h+='<tr><td style="font-weight:600">'+escHtml(r.unit)+'</td><td>'+escHtml(r.name)+'</td><td style="max-width:170px"><span style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px">'+escHtml(r.proj)+'</span></td>';
+    (allCustKinds||[]).forEach(function(k){
+      var v=r.vals[k.id]; if(v!=null)tcol[k.id]=(tcol[k.id]||0)+v;
+      h+='<td class="'+(v!=null&&v<0?'cu-neg':'')+'">'+(v==null?'—':((v===0&&mode==='paid')?'':fnum(v)))+'</td>';
+    });
+    gt+=r.total;
+    h+='<td style="font-weight:700">'+(r.any?fnum(r.total):'—')+'</td></tr>';
+  });
+  h+='<tr style="background:var(--bg3)"><td colspan="3" style="font-weight:900">الإجمالي</td>';
+  (allCustKinds||[]).forEach(function(k){h+='<td style="font-weight:900">'+(tcol[k.id]==null?'—':fnum(tcol[k.id]))+'</td>';});
+  h+='<td style="font-weight:900">'+fnum(gt)+'</td></tr></tbody></table></div>';
+  box.innerHTML=h;
+}
+function exportCustReport(){
+  var mode=custRepModeNow();
+  var rows=custRepRowsMode(mode);
+  if(!rows.length){toast('مفيش داتا للتصدير','error');return;}
+  var lab={paid:'المدفوع',due:'المستحق',remain:'الباقي'}[mode]||'المدفوع';
+  var headers=['رقم الوحدة','اسم العميل','المشروع'].concat((allCustKinds||[]).map(function(k){return lab+' — '+k.name;})).concat(['إجمالي '+lab]);
+  var data=rows.map(function(r){
+    var a=[r.unit,r.name,r.proj];
+    (allCustKinds||[]).forEach(function(k){var v=r.vals[k.id];a.push(v==null?'':v);});
+    a.push(r.any?r.total:''); return a;
+  });
+  xlsxPretty('العملاء-'+lab+'.xlsx',[{name:'العملاء',headers:headers,rows:data}]);
+}
+
 </script>
 </body>
 </html>
