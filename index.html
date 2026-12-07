@@ -1028,8 +1028,6 @@ tr:hover td{background:#ffffff05;}
           <button class="btn btn-accent" onclick="openCustomerModal()">➕ عميل جديد</button>
           <button class="btn btn-ghost" onclick="custRatesModal()">💧 أسعار المستحقات</button>
           <button class="btn btn-ghost" onclick="custFullSheet()">⬇️ نزّل شيت العملاء والمستحقات</button>
-          <button class="btn btn-ghost" onclick="document.getElementById('cust-list-file').click()">⬆️ ارفع شيت العملاء والمستحقات</button>
-          <input type="file" id="cust-list-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'full','bulk')">
           <button class="btn btn-ghost" onclick="exportCustomers()">📤 تصدير Excel</button>
         </div>
       </div>
@@ -1050,11 +1048,7 @@ tr:hover td{background:#ffffff05;}
           <button class="btn btn-accent" onclick="openEntryModal()">➕ حركة جديدة</button>
           <button class="btn btn-ghost" onclick="custStatement()">🖨️ كشف حساب</button>
           <button class="btn btn-ghost" onclick="custEntriesTemplate('cust')">⬇️ نزّل شيت الحركات</button>
-          <button class="btn btn-ghost" onclick="document.getElementById('cust-entries-file').click()">⬆️ ارفع شيت الحركات</button>
-          <input type="file" id="cust-entries-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'entries','cust')">
           <button class="btn btn-ghost" onclick="custDuesSheet('cust')">⬇️ نزّل شيت المستحق</button>
-          <button class="btn btn-ghost" onclick="document.getElementById('cust-dues-file').click()">⬆️ ارفع شيت المستحق</button>
-          <input type="file" id="cust-dues-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'dues','cust')">
           <button class="btn btn-ghost" onclick="exportCustAccount()">📤 تصدير Excel</button>
         </div>
       </div>
@@ -1085,8 +1079,6 @@ tr:hover td{background:#ffffff05;}
       <div class="page-header"><div><h2>مراجعة السطور</h2><p>سطور الشيت اللي محتاجة تتظبط — زي ما هي من غير أي تعديل</p></div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-ghost" onclick="custReviewTemplate()">⬇️ نزّل شيت المراجعة</button>
-          <button class="btn btn-accent" onclick="document.getElementById('cust-review-file').click()">⬆️ ارفع الشيت المصحّح</button>
-          <input type="file" id="cust-review-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'review','bulk')">
           <button class="btn btn-ghost" onclick="exportCustReview()">📤 تصدير Excel</button>
         </div>
       </div>
