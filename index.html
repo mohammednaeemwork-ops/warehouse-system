@@ -1021,7 +1021,8 @@ tr:hover td{background:#ffffff05;}
     <div class="page" id="page-customers">
       <div class="page-header"><div><h2>العملاء</h2><p>كل وحدة باسم صاحبها. الكود بيتولد تلقائي والحساب بيتربط بالشجرة بعدين.</p></div>
         <div style="display:flex;gap:8px;">
-          <button class="btn btn-accent" onclick="openCustomerModal()">➕ عميل جديد</button>
+          <button class="btn btn-ghost" onclick="custForceReload()">🔄 تحديث</button>
+           <button class="btn btn-accent" onclick="openCustomerModal()">➕ عميل جديد</button>
           <button class="btn btn-ghost" onclick="custRatesModal()">💧 أسعار المستحقات</button>
           <button class="btn btn-ghost" onclick="custFullSheet()">⬇️ نزّل شيت العملاء والمستحقات</button>
           <button class="btn btn-ghost" onclick="exportCustomers()">📤 تصدير Excel</button>
@@ -1398,6 +1399,17 @@ tr:hover td{background:#ffffff05;}
   </div>
 </div>
 
+<div class="modal-overlay" id="due-modal">
+  <div class="modal" style="width:min(430px,94vw)">
+    <div class="modal-header"><h3 id="due-title">تعديل المستحق</h3><button class="modal-close" onclick="closeModal('due-modal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>المستحق (جنيه)</label><input type="number" step="0.01" id="due-amount"></div>
+      <div id="due-hint" style="font-size:11px;color:var(--text3);line-height:1.7"></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('due-modal')">إلغاء</button><button class="btn btn-success" onclick="saveCustDue()">💾 حفظ</button></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="entry-modal">
   <div class="modal" style="width:min(620px,94vw)">
     <div class="modal-header"><h3 id="em-title">حركة جديدة</h3><button class="modal-close" onclick="closeModal('entry-modal')">✕</button></div>
@@ -1513,7 +1525,7 @@ function applyCompanyLogo(){
 document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // رقم الإصدار الظاهر في القايمة الجانبية
-const APP_VERSION='2026.12.07.91'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
+const APP_VERSION='2026.12.07.92'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -7653,7 +7665,7 @@ function showPage(name){
   if(name==='price-quotes') setTimeout(initPQBulk,50);
   if(name==='bulk-movement'&&canPrice()) loadPendingPricingList();
   if(name==='perms') loadPermsScreen();
-  if(name==='customers'){ if(!allCustomers.length||!_fresh('cust',60000)) loadCustomers(); else renderCustomersTable(); }
+  if(name==='customers'){ if(!allCustomers.length||!_fresh('cust',600000)) loadCustomers(); else renderCustomersTable(); }
   if(name==='cust-account'){ if(!allCustomers.length) loadCustomers().then(renderCustAccount); else renderCustAccount(); }
   if(name==='cust-report'){ if(!allCustomers.length) loadCustomers().then(loadCustReport); else loadCustReport(); }
   if(name==='cust-review') loadCustReview();
@@ -9596,12 +9608,20 @@ async function loadCustKinds(){
   allCustKinds=r.data||[]; return allCustKinds;
 }
 async function loadCustAgg(){
-  var data=[],from=0;
-  while(true){
-    var r=await sb.from('customer_entries').select('customer_id,kind_id,amount'+(CUST_STATE_MONEY&&CUST_HAS_STATE?',cheque_state':'')).order('id').range(from,from+999);
-    if(r.error)break;
-    var page=r.data||[]; data=data.concat(page);
-    if(page.length<1000)break; from+=1000;
+  /* v92: الصفحات بتتجاب مع بعض (6 في نفس الوقت) بدل واحدة ورا التانية */
+  var data=[],from=0,done=false,round=0;
+  while(!done&&round<6){
+    var reqs=[],k,a0;
+    for(k=0;k<6;k++){ a0=from+k*1000; reqs.push(sb.from('customer_entries').select('customer_id,kind_id,amount'+(CUST_STATE_MONEY&&CUST_HAS_STATE?',cheque_state':'')).order('id').range(a0,a0+999)); }
+    var pages=await Promise.all(reqs),pg,rr,k2;
+    for(k2=0;k2<pages.length;k2++){
+      rr=pages[k2];
+      if(rr&&rr.error){ done=true; break; }
+      pg=(rr&&rr.data)||[];
+      data=data.concat(pg);
+      if(pg.length<1000){ done=true; break; }
+    }
+    from+=6000; round++;
   }
   custEntriesAll=data; custAggBuild();
 }
@@ -9610,9 +9630,10 @@ async function loadCustomers(){
   var r=await sb.from('customers').select('*').order('unit_no');
   if(r.error){ if(box) box.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>'+escHtml(r.error.message)+'</p></div>'; return; }
   allCustomers=r.data||[];
+  custFillLists(); renderCustomersTable();   /* v92: الجدول يظهر فورًا */
   await loadCustKinds(); await loadCustAgg();
   _stamp.cust=Date.now();
-  custFillLists(); renderCustomersTable();
+  custFillLists(); renderCustomersTable();   /* وبعد كده الإجماليات */
 }
 function custFillLists(){
   var dl=document.getElementById('ca-list');
@@ -9625,6 +9646,11 @@ function custFillLists(){
   if(ps&&ps.options.length<=1){
     (allProjects||[]).forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.name;ps.appendChild(o);});
   }
+}
+async function custForceReload(){
+  _stamp.cust=0;
+  toast('بيحدّث…','info');
+  await loadCustomers();
 }
 function renderCustomersTable(){
   var box=document.getElementById('customers-table'); if(!box)return;
@@ -10263,9 +10289,10 @@ async function loadCustomers(){
   var r=await sb.from('customers').select('*').order('unit_no');
   if(r.error){ if(box) box.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>'+escHtml(r.error.message)+'</p></div>'; return; }
   allCustomers=r.data||[];
+  custFillLists(); renderCustomersTable();   /* v92: الجدول يظهر فورًا */
   await loadCustKinds(); await loadCustAgg(); await loadCustDues();
   _stamp.cust=Date.now();
-  custFillLists(); renderCustomersTable();
+  custFillLists(); renderCustomersTable();   /* وبعد كده الإجماليات */
 }
 
 async function renderCustAccount(){
@@ -10427,18 +10454,28 @@ function custDueOf(cid,kid){
 }
 
 /* ---------- تعديل مستحق بند واحد من الكارت ---------- */
-async function custEditDue(cid,kid){
+var DUE_CID=null, DUE_KID=null;
+/* v92: بدل prompt المتصفح (اللي بيتقفل ويفضل ساكت) — نافذة داخل النظام */
+function custEditDue(cid,kid){
   if(!needPerm('customers','edit'))return;
   var k=(allCustKinds||[]).filter(function(x){return String(x.id)===String(kid);})[0]||{};
+  DUE_CID=cid; DUE_KID=kid;
   var cur=custDueOf(cid,kid);
-  var v=prompt('المستحق على بند «'+(k.name||'')+'»\nسيبه فاضي لو مفيش مستحق (هيتشال):',cur!=null?cur:'');
-  if(v===null)return;
-  v=String(v).trim();
+  var t=document.getElementById('due-title'); if(t)t.textContent='المستحق على بند «'+(k.name||'')+'»';
+  var inp=document.getElementById('due-amount'); if(inp)inp.value=(cur!=null?cur:'');
+  var hint=document.getElementById('due-hint'); if(hint)hint.textContent='سيبه فاضي لو مفيش مستحق — هيتشال.';
+  openModal('due-modal');
+}
+async function saveCustDue(){
+  if(!needPerm('customers','edit'))return;
+  if(DUE_CID==null||DUE_KID==null){closeModal('due-modal');return;}
+  var cid=DUE_CID, kid=DUE_KID;
+  var v=String((document.getElementById('due-amount')||{}).value||'').trim();
   var r0=await sb.from('customer_dues').select('id').eq('customer_id',cid).eq('kind_id',kid).is('due_year',null);
   if(r0.error){toast('خطأ: '+r0.error.message,'error');return;}
   var row=(r0.data||[])[0], res;
   if(v===''){
-    if(!row){toast('مفيش مستحق متسجل على البند ده','info');return;}
+    if(!row){toast('مفيش مستحق متسجل على البند ده','info');closeModal('due-modal');return;}
     res=await sb.from('customer_dues').delete().eq('id',row.id);
   }else{
     var amt=custCellNum(v);
@@ -10448,6 +10485,8 @@ async function custEditDue(cid,kid){
   }
   if(res.error){toast('خطأ: '+res.error.message,'error');return;}
   toast('تم ✅','success');
+  closeModal('due-modal');
+  DUE_CID=null; DUE_KID=null;
   await loadCustomers(); await renderCustAccount();
 }
 
