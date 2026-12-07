@@ -1690,7 +1690,7 @@ async function showApp(){
 }
 // ================= PERMISSIONS (v14) =================
 // الأدوار والصلاحيات: بتتقرا من جدول role_perms في Supabase وبتتعدل من شاشة "الصلاحيات". المدير له كل حاجة دايمًا.
-const ROLES=['مدير','أمين مخزن','محاسب مخزن','محاسب تكاليف','محاسب عهد','مدير مالي'];
+const ROLES=['مدير','أمين مخزن','محاسب مخزن','محاسب تكاليف','محاسب عهد','مدير مالي','محاسب عملاء'];
 const PERM_MODULES=[
   ['coding','التكويدات (المشاريع، مراكز التكلفة، المجموعات، الأصناف، الموردين والمقاولين، شجرة الحسابات)'],
   ['warehouse','المخزن (الحركات، الأرصدة، طلبات التوريد)'],
@@ -1717,6 +1717,7 @@ const PERM_DEFAULTS={};
   set('مدير مالي','reports',['view','export']);
   set('مدير مالي','dashboard',['view','export']);
   set('مدير مالي','warehouse_prices',['view']);
+  set('محاسب عملاء','customers',['view','add','edit','import','export']);
 })();
 let PERMS=null;
 async function loadPerms(){
