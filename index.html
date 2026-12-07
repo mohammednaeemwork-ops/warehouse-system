@@ -10384,7 +10384,7 @@ async function custApplyImport(){
    ===================================================================== */
 var CUST_DUE_HDR=['رقم الوحدة','اسم العميل','البند','السنة','المستحق','ملاحظات'];
 var CUST_LIST_HDR=['رقم الوحدة','اسم العميل','المشروع','التليفون','سعر الوحدة'];
-var custDuesAll=[],custDuesAgg={},custRepMode='paid';
+var custDuesAll=[],custDuesAgg={},custRepMode='paid',custDuesErr='';
 
 function custDuesBuild(){
   custDuesAgg={};
@@ -10396,9 +10396,10 @@ function custDuesBuild(){
 }
 async function loadCustDues(){
   var data=[],from=0;
+  custDuesErr='';
   while(true){
     var r=await sb.from('customer_dues').select('customer_id,kind_id,due_year,amount').order('id').range(from,from+999);
-    if(r.error)break;
+    if(r.error){custDuesErr=(r.error.message||'خطأ غير معروف');toast('تعذّر تحميل المستحقات: '+custDuesErr,'error');break;}
     var page=r.data||[]; data=data.concat(page);
     if(page.length<1000)break; from+=1000;
   }
@@ -10823,9 +10824,9 @@ async function renderCustAccount(){
     +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v '+(tot<0?'cu-neg':'')+'">'+fnum(tot)+'</div></div>'
     +'<div class="cu-box"><div class="l">الباقي</div><div class="v" style="'+(dueAny&&(dueTot-tot)<0?'color:#ef4444':'')+'">'+(dueAny?fnum(dueTot-tot):'—')+'</div></div>'
     +'<div class="cu-box"><div class="l">الحالة</div><div class="v">'+custStatusChip(custStatusOf(dueAny,dueAny?(dueTot-tot):0))+'</div></div>'
-    +'<div class="cu-box"><div class="l">شيكات آجلة لسه ما اتحصلتش</div><div class="v" style="font-size:14px">'+(aguN?fnum(agu):'0.00')+'</div></div>'
     +'</div>';
   if(c.is_unassigned) h+='<div class="cu-rev">العميل ده مخصص للسطور اللي ملهاش رقم وحدة في الشيت — راجعها من شاشة "مراجعة السطور".</div>';
+  if(custDuesErr) h+='<div class="cu-rev">⚠️ تعذّر تحميل المستحقات ('+escHtml(custDuesErr)+') — أرقام المستحق تحت ناقصة، مش معناها إن مفيش مستحق. اعمل تحديث للصفحة وجرب تاني.</div>';
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">المستحق لكل بند — «—» معناها مفيش مستحق متسجل. اضغط ✏️ تكتب أو تعدّل مستحق البند.</div>';
   h+='<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>البند</th><th>المستحق</th><th>المدفوع</th><th>الباقي</th><th>عدد الحركات</th><th></th></tr></thead><tbody>';
   (allCustKinds||[]).forEach(function(k){
