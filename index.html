@@ -282,6 +282,17 @@ tr:hover td{background:#ffffff05;}
   .ai-foot{padding:9px 12px;}
 }
 
+/* ===== v72: موديول العملاء ===== */
+.cu-grid{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;}
+.cu-box{background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 14px;min-width:130px;}
+.cu-box .l{font-size:11px;color:var(--text3);margin-bottom:3px;}
+.cu-box .v{font-size:15px;font-weight:700;color:var(--text);}
+.cu-tot{color:var(--success);}
+.cu-neg{color:var(--danger);}
+.cu-rev{background:#f59e0b18;border:1px solid #f59e0b40;border-radius:10px;padding:10px 14px;font-size:12px;color:#fbbf24;margin-bottom:12px;line-height:1.8;}
+.cu-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;background:#f59e0b20;color:#f59e0b;}
+.cu-sub{font-size:11px;color:var(--text3);}
+
 </style>
 </head>
 <body>
@@ -405,6 +416,10 @@ tr:hover td{background:#ffffff05;}
         <div class="hub-tile hub-violet" onclick="showPage('extracts')">
           <div class="hub-tile-icon">📋</div>
           <div class="hub-tile-title">المستخلصات</div>
+        </div>
+        <div class="hub-tile hub-amber" onclick="enterModule('customers-module')">
+          <div class="hub-tile-icon">👥</div>
+          <div class="hub-tile-title">العملاء</div>
         </div>
         <div class="hub-tile hub-green" onclick="showPage('ledger')">
           <div class="hub-tile-icon">📒</div>
@@ -1006,6 +1021,74 @@ tr:hover td{background:#ffffff05;}
     </div>
 
     <!-- المقايسة الرئيسية للمشروع (شاشة مستقلة) -->
+    <!-- CUSTOMERS (v72) -->
+    <div class="page" id="page-customers">
+      <div class="page-header"><div><h2>العملاء</h2><p>كل وحدة باسم صاحبها. الكود بيتولد تلقائي والحساب بيتربط بالشجرة بعدين.</p></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-accent" onclick="openCustomerModal()">➕ عميل جديد</button>
+          <button class="btn btn-ghost" onclick="exportCustomers()">📤 تصدير Excel</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>قايمة العملاء</h3>
+          <div class="card-actions">
+            <select id="cust-proj-filter" onchange="renderCustomersTable()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;"><option value="">كل المشاريع</option></select>
+            <input type="text" id="cust-search" placeholder="بحث برقم الوحدة أو الاسم..." oninput="_deb(renderCustomersTable)" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:200px">
+          </div>
+        </div>
+        <div id="customers-table"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <div class="page" id="page-cust-account">
+      <div class="page-header"><div><h2>حساب العميل</h2><p>المدفوع في كل بند، وتحتهم كل الحركات بتفاصيلها</p></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-accent" onclick="openEntryModal()">➕ حركة جديدة</button>
+          <button class="btn btn-ghost" onclick="exportCustAccount()">📤 تصدير Excel</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>اختار العميل</h3>
+          <div class="card-actions"><input type="text" id="ca-search" list="ca-list" placeholder="اكتب رقم الوحدة أو الاسم..." onchange="caPick()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:260px"><datalist id="ca-list"></datalist></div>
+        </div>
+        <div id="ca-root" style="padding:14px"><div class="empty"><div class="ico">🧾</div><p>اختار عميل من القايمة فوق</p></div></div>
+      </div>
+    </div>
+
+    <div class="page" id="page-cust-report">
+      <div class="page-header"><div><h2>تقارير العملاء</h2><p>مدفوعات كل عميل في البنود، والإجماليات</p></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" onclick="exportCustReport()">📤 تصدير Excel</button>
+        </div>
+      </div>
+      <div class="card"><div id="cust-report-root" style="padding:10px"><div class="loading"><div class="spinner"></div></div></div></div>
+    </div>
+
+    <div class="page" id="page-cust-review">
+      <div class="page-header"><div><h2>مراجعة السطور</h2><p>سطور الشيت اللي محتاجة تتظبط — زي ما هي من غير أي تعديل</p></div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" onclick="exportCustReview()">📤 تصدير Excel</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header"><h3>السطور المحتاجة مراجعة</h3>
+          <div class="card-actions">
+            <select id="rev-filter" onchange="renderCustReview()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+              <option value="">كل الملاحظات</option>
+              <option value="بدون رقم وحدة">بدون رقم وحدة</option>
+              <option value="نوع السداد فاضي">نوع السداد فاضي</option>
+              <option value="سطر متكرر">سطر متكرر</option>
+              <option value="وحدة غير مطابقة">وحدة غير مطابقة للقايمة</option>
+              <option value="تحويل بدون">تحويل بدون الطرف التاني</option>
+              <option value="مبلغ سالب">مبلغ سالب تحت نوع دفعة</option>
+              <option value="بدون مبلغ">بدون مبلغ</option>
+            </select>
+          </div>
+        </div>
+        <div id="cust-review-root"><div class="loading"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
     <div class="page" id="page-project-boq">
       <div class="page-header"><div><h2>المقايسة (بنود المشروع)</h2><p>بنود كل مشروع (أقسام وبنود). منها بتتختار البنود في المستخلصات ودفتر التكاليف وصرف المخزن. كل مشروع فيه بند "تجهيزات الموقع" تلقائي.</p></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-ghost" onclick="pboqTemplate()">📥 Template Excel</button><button class="btn btn-ghost" onclick="pboqExportAll()">📤 تصدير كل المشاريع Excel</button></div>
@@ -1227,6 +1310,50 @@ tr:hover td{background:#ffffff05;}
       <button class="btn btn-ghost" onclick="closeModal('ledger-modal')">إلغاء</button>
       <button class="btn btn-accent" onclick="saveLedger()">💾 حفظ</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="customer-modal">
+  <div class="modal" style="width:min(560px,94vw)">
+    <div class="modal-header"><h3 id="cm-title">عميل جديد</h3><button class="modal-close" onclick="closeModal('customer-modal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>رقم الوحدة</label><input type="text" id="cm-unit" placeholder="11أ اول"></div>
+        <div class="form-group"><label>اسم العميل</label><input type="text" id="cm-name"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>المشروع</label><select id="cm-project"><option value="">بدون مشروع</option></select></div>
+        <div class="form-group"><label>التليفون</label><input type="text" id="cm-phone"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>سعر الوحدة (اختياري)</label><input type="number" step="0.01" id="cm-price"></div>
+        <div class="form-group"><label>كود الحساب في الشجرة (اختياري)</label><input type="text" id="cm-acc"></div>
+      </div>
+      <div class="form-group"><label>ملاحظات</label><textarea id="cm-notes"></textarea></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('customer-modal')">إلغاء</button><button class="btn btn-success" onclick="saveCustomer()">💾 حفظ</button></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="entry-modal">
+  <div class="modal" style="width:min(620px,94vw)">
+    <div class="modal-header"><h3 id="em-title">حركة جديدة</h3><button class="modal-close" onclick="closeModal('entry-modal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label>البند</label><select id="em-kind"></select></div>
+        <div class="form-group"><label>نوع الحركة</label><select id="em-type"></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>التاريخ</label><input type="date" id="em-date"></div>
+        <div class="form-group"><label>المبلغ</label><input type="number" step="0.01" id="em-amount"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>مرجع (إيصال / شيك)</label><input type="text" id="em-ref"></div>
+        <div class="form-group"><label>ملاحظات</label><input type="text" id="em-notes"></div>
+      </div>
+      <div style="font-size:11px;color:var(--text3)">المردودات والردود بتتسجل بالسالب تلقائي. اكتب المبلغ بالموجب وهوا هيحوّله.</div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('entry-modal')">إلغاء</button><button class="btn btn-success" onclick="saveEntry()">💾 حفظ</button></div>
   </div>
 </div>
 
@@ -1499,7 +1626,8 @@ const PERM_MODULES=[
   ['ledger_general','دفتر التكاليف: المصروفات والعهد والمستحقات والأصول'],
   ['reports','التقارير المجمّعة والتحليلات'],
   ['dashboard','لوحة التحكم'],
-  ['users','المستخدمين']
+  ['users','المستخدمين'],
+  ['customers','العملاء (حسابات الوحدات والمدفوعات)']
 ];
 const PERM_ACTIONS=[['view','عرض'],['add','إضافة'],['edit','تعديل'],['delete','حذف'],['approve','اعتماد'],['import','استيراد'],['export','تصدير']];
 // قيم احتياطية لو جدول role_perms مش موجود (نفس اللي في SQL)
@@ -1538,6 +1666,7 @@ function needPerm(mod,act,msg){
 function canLedgerType(t,act){ return can(t==='مستخلص'?'ledger_extracts':'ledger_general',act||'view'); }
 function lgAllowedTypes(act){ return LEDGER_TYPES.filter(t=>canLedgerType(t,act||'view')); }
 const PAGE_MODULE={
+  'customers':'customers','cust-account':'customers','cust-report':'customers','cust-review':'customers',
   'coa':'coding','structure':'coding','general-cc':'coding','vendors':'coding','projects':'coding','cost-centers':'coding','items':'coding','groups':'coding','import-items':'coding','coding-import':'coding','coding-report':'coding',
   'purchase-orders':'warehouse','bulk-movement':'warehouse','movements':'warehouse','inventory':'warehouse',
   'extracts':'extracts','boqs':'extracts','project-boq':'extracts','vouchers':'extracts','rep-ex':'extracts','cost-reports':'extracts','extract-sheet':'extracts','extract-voucher':'extracts',
@@ -1664,6 +1793,12 @@ const NAV_STRUCTURE=[
     {page:'cost-reports', icon:'📊', label:'تكلفة المقايسة'},
     {page:'extract-sheet', icon:'🧾', label:'شاشة المستخلص', hidden:true},
     {page:'extract-voucher', icon:'🧾', label:'إذن الصرف', hidden:true},
+  ]},
+  {type:'module', key:'customers-module', icon:'👥', label:'العملاء', children:[
+    {page:'customers', icon:'👥', label:'العملاء'},
+    {page:'cust-account', icon:'🧾', label:'حساب العميل'},
+    {page:'cust-report', icon:'📊', label:'تقارير العملاء'},
+    {page:'cust-review', icon:'⚠️', label:'مراجعة السطور'},
   ]},
   {type:'module', key:'ledger-module', icon:'📒', label:'دفتر التكاليف', children:[
     {page:'ledger', icon:'📒', label:'دفتر التكاليف'},
@@ -7479,6 +7614,10 @@ function showPage(name){
   if(name==='price-quotes') setTimeout(initPQBulk,50);
   if(name==='bulk-movement'&&canPrice()) loadPendingPricingList();
   if(name==='perms') loadPermsScreen();
+  if(name==='customers'){ if(!allCustomers.length||!_fresh('cust',60000)) loadCustomers(); else renderCustomersTable(); }
+  if(name==='cust-account'){ if(!allCustomers.length) loadCustomers().then(renderCustAccount); else renderCustAccount(); }
+  if(name==='cust-report'){ if(!allCustomers.length) loadCustomers().then(loadCustReport); else loadCustReport(); }
+  if(name==='cust-review') loadCustReview();
   if(name==='inventory'){ if(!_fresh('inv',30000)) loadInventory(); }
   if(name==='analytics') loadAnalytics();
   if(name==='coa'||(name==='coa-statement'&&!allCOA.length)) loadCOA();
@@ -9357,6 +9496,318 @@ async function aiSend(){
   aiHist.push({role:'assistant',content:ans});if(aiHist.length>8)aiHist=aiHist.slice(-8);
   aiSources(res.sources);
   aiTableButton(res.table);
+}
+
+/* ===================== v72: موديول العملاء ===================== */
+var allCustomers=[],allCustKinds=[],custAgg={},custEntriesAll=[],custViewId=null,custRevRows=[];
+var CUST_TYPES=['نقدي','تحويل','شيكات اجله','شيكات محصله','رد شيكات','عربون نقدي','رد نقدي','مردودات نقدي','مردودات تحويل','تحويل دفعات','غير محدد'];
+var CUST_NEG={'رد شيكات':1,'رد نقدي':1,'مردودات نقدي':1,'مردودات تحويل':1};
+function custLabel(c){return (c.unit_no||'')+' — '+(c.name||'');}
+function custProjName(pid){var p=(allProjects||[]).filter(function(x){return String(x.id)===String(pid);})[0];return p?p.name:'—';}
+function custKindName(id){var k=(allCustKinds||[]).filter(function(x){return String(x.id)===String(id);})[0];return k?k.name:'—';}
+function custAggBuild(){
+  custAgg={};
+  (custEntriesAll||[]).forEach(function(e){
+    var a=custAgg[e.customer_id]||(custAgg[e.customer_id]={total:0,n:0,kinds:{}});
+    a.total+=(+e.amount||0); a.n++;
+    a.kinds[e.kind_id]=(a.kinds[e.kind_id]||0)+(+e.amount||0);
+  });
+}
+async function loadCustKinds(){
+  if(allCustKinds.length)return allCustKinds;
+  var r=await sb.from('customer_charge_kinds').select('*').eq('active',true).order('sort_order');
+  allCustKinds=r.data||[]; return allCustKinds;
+}
+async function loadCustAgg(){
+  var data=[],from=0;
+  while(true){
+    var r=await sb.from('customer_entries').select('customer_id,kind_id,amount').order('id').range(from,from+999);
+    if(r.error)break;
+    var page=r.data||[]; data=data.concat(page);
+    if(page.length<1000)break; from+=1000;
+  }
+  custEntriesAll=data; custAggBuild();
+}
+async function loadCustomers(){
+  var box=document.getElementById('customers-table');
+  var r=await sb.from('customers').select('*').order('unit_no');
+  if(r.error){ if(box) box.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>'+escHtml(r.error.message)+'</p></div>'; return; }
+  allCustomers=r.data||[];
+  await loadCustKinds(); await loadCustAgg();
+  _stamp.cust=Date.now();
+  custFillLists(); renderCustomersTable();
+}
+function custFillLists(){
+  var dl=document.getElementById('ca-list');
+  if(dl) dl.innerHTML=(allCustomers||[]).map(function(c){return '<option value="'+escHtml(custLabel(c))+'"></option>';}).join('');
+  var sel=document.getElementById('cust-proj-filter');
+  if(sel&&sel.options.length<=1){
+    (allProjects||[]).forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.name;sel.appendChild(o);});
+  }
+  var ps=document.getElementById('cm-project');
+  if(ps&&ps.options.length<=1){
+    (allProjects||[]).forEach(function(p){var o=document.createElement('option');o.value=p.id;o.textContent=p.name;ps.appendChild(o);});
+  }
+}
+function renderCustomersTable(){
+  var box=document.getElementById('customers-table'); if(!box)return;
+  var q=(document.getElementById('cust-search')?.value||'').trim().toLowerCase();
+  var pf=document.getElementById('cust-proj-filter')?.value||'';
+  var data=(allCustomers||[]).filter(function(c){
+    if(pf&&String(c.project_id||'')!==pf)return false;
+    if(!q)return true;
+    return (c.unit_no||'').toLowerCase().indexOf(q)>=0||(c.name||'').toLowerCase().indexOf(q)>=0||(c.code||'').toLowerCase().indexOf(q)>=0;
+  });
+  if(!data.length){box.innerHTML='<div class="empty"><div class="ico">👥</div><p>مفيش عملاء مطابقين</p></div>';return;}
+  var h='<div class="tbl-wrap"><table><thead><tr><th>الكود</th><th>رقم الوحدة</th><th>اسم العميل</th><th>المشروع</th><th>التليفون</th><th>إجمالي المدفوع</th><th>حركات</th><th>إجراءات</th></tr></thead><tbody>';
+  data.forEach(function(c){
+    var a=custAgg[c.id]||{total:0,n:0};
+    var cls=a.total<0?'cu-neg':'cu-tot';
+    h+='<tr'+(c.is_unassigned?' style="opacity:.75"':'')+'>'
+      +'<td style="font-family:monospace;font-size:12px">'+escHtml(c.code||'')+'</td>'
+      +'<td style="font-weight:600">'+escHtml(c.unit_no||'')+'</td>'
+      +'<td>'+escHtml(c.name||'')+(c.is_unassigned?' <span class="cu-badge">غير محدد</span>':'')+'</td>'
+      +'<td>'+escHtml(custProjName(c.project_id))+'</td>'
+      +'<td>'+escHtml(c.phone||'-')+'</td>'
+      +'<td class="'+cls+'" style="font-weight:700">'+fnum(a.total)+'</td>'
+      +'<td>'+a.n+'</td>'
+      +'<td><button class="btn btn-ghost btn-sm" onclick="custOpen('+c.id+')" title="حساب العميل">🧾</button> '
+      +'<button class="btn btn-ghost btn-sm" onclick="openCustomerModal('+c.id+')" title="تعديل">✏️</button> '
+      +'<button class="btn btn-danger btn-sm" onclick="deleteCustomer('+c.id+')" title="حذف">🗑️</button></td></tr>';
+  });
+  h+='</tbody></table></div>';
+  box.innerHTML=h;
+  var cnt=document.getElementById('cust-count'); if(cnt)cnt.textContent=data.length+' عميل';
+}
+function custOpen(id){ custViewId=id; showPage('cust-account'); renderCustAccount(); }
+function caPick(){
+  var v=(document.getElementById('ca-search')?.value||'').trim();
+  if(!v)return;
+  var c=(allCustomers||[]).filter(function(x){return custLabel(x)===v;})[0];
+  if(!c){ toast('مش لاقي العميل ده','error'); return; }
+  custViewId=c.id; renderCustAccount();
+}
+let editCustomerId=null;
+function openCustomerModal(id){
+  if(!needPerm('customers',id?'edit':'add'))return;
+  editCustomerId=id||null;
+  custFillLists();
+  var c=id?(allCustomers||[]).filter(function(x){return x.id===id;})[0]:null;
+  document.getElementById('cm-title').textContent=id?'تعديل عميل':'عميل جديد';
+  document.getElementById('cm-unit').value=c?(c.unit_no||''):'';
+  document.getElementById('cm-name').value=c?(c.name||''):'';
+  document.getElementById('cm-project').value=c&&c.project_id?String(c.project_id):'';
+  document.getElementById('cm-phone').value=c?(c.phone||''):'';
+  document.getElementById('cm-price').value=c&&c.unit_price!=null?c.unit_price:'';
+  document.getElementById('cm-acc').value=c?(c.account_code||''):'';
+  document.getElementById('cm-notes').value=c?(c.notes||''):'';
+  openModal('customer-modal');
+}
+async function saveCustomer(){
+  var unit=document.getElementById('cm-unit').value.trim();
+  var name=document.getElementById('cm-name').value.trim();
+  if(!unit){toast('أدخل رقم الوحدة','error');return;}
+  if(!name){toast('أدخل اسم العميل','error');return;}
+  var pid=document.getElementById('cm-project').value;
+  var price=document.getElementById('cm-price').value;
+  var payload={unit_no:unit,name:name,project_id:pid?Number(pid):null,
+    phone:document.getElementById('cm-phone').value.trim()||null,
+    unit_price:price===''?null:Number(price),
+    account_code:document.getElementById('cm-acc').value.trim()||null,
+    notes:document.getElementById('cm-notes').value.trim()||null};
+  var r=editCustomerId?await sb.from('customers').update(payload).eq('id',editCustomerId):await sb.from('customers').insert(payload);
+  if(r.error){toast('خطأ: '+r.error.message,'error');return;}
+  toast('تم الحفظ ✅','success');
+  closeModal('customer-modal'); await loadCustomers();
+}
+async function deleteCustomer(id){
+  if(!needPerm('customers','delete'))return;
+  var a=custAgg[id];
+  if(a&&a.n>0){toast('ممنوع الحذف: عليه '+a.n+' حركة مسجلة','error');return;}
+  if(!confirm('حذف العميل ده؟'))return;
+  var r=await sb.from('customers').delete().eq('id',id);
+  if(r.error){toast('تعذّر الحذف: '+r.error.message,'error');return;}
+  toast('تم الحذف','success'); await loadCustomers();
+}
+async function renderCustAccount(){
+  var root=document.getElementById('ca-root'); if(!root)return;
+  var c=(allCustomers||[]).filter(function(x){return x.id===custViewId;})[0];
+  if(!c){root.innerHTML='<div class="empty"><div class="ico">🧾</div><p>اختار عميل من القايمة فوق</p></div>';return;}
+  var inp=document.getElementById('ca-search'); if(inp)inp.value=custLabel(c);
+  root.innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  await loadCustKinds();
+  var r=await sb.from('customer_entries').select('*').eq('customer_id',c.id).order('entry_date',{ascending:true}).order('id');
+  if(r.error){root.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>'+escHtml(r.error.message)+'</p></div>';return;}
+  var rows=r.data||[];
+  var byKind={},tot=0;
+  rows.forEach(function(e){byKind[e.kind_id]=(byKind[e.kind_id]||0)+(+e.amount||0);tot+=(+e.amount||0);});
+  var h='<div class="cu-grid">'
+    +'<div class="cu-box"><div class="l">رقم الوحدة</div><div class="v">'+escHtml(c.unit_no||'')+'</div></div>'
+    +'<div class="cu-box"><div class="l">اسم العميل</div><div class="v" style="font-size:13px">'+escHtml(c.name||'')+'</div></div>'
+    +'<div class="cu-box"><div class="l">المشروع</div><div class="v" style="font-size:13px">'+escHtml(custProjName(c.project_id))+'</div></div>'
+    +'<div class="cu-box"><div class="l">سعر الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_price!=null?fnum(c.unit_price):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v '+(tot<0?'cu-neg':'cu-tot')+'">'+fnum(tot)+'</div></div>'
+    +(c.unit_price!=null?'<div class="cu-box"><div class="l">الباقي من سعر الوحدة</div><div class="v" style="font-size:13px">'+fnum((+c.unit_price||0)-tot)+'</div></div>':'')
+    +'</div>';
+  if(c.is_unassigned) h+='<div class="cu-rev">العميل ده مخصص للسطور اللي ملهاش رقم وحدة في الشيت — راجعها من شاشة "مراجعة السطور".</div>';
+  h+='<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>البند</th><th>عدد الحركات</th><th>المدفوع</th></tr></thead><tbody>';
+  (allCustKinds||[]).forEach(function(k){
+    var s=byKind[k.id]||0;
+    h+='<tr><td style="font-weight:600">'+escHtml(k.name)+'</td><td>'+rows.filter(function(e){return String(e.kind_id)===String(k.id);}).length+'</td><td class="'+(s<0?'cu-neg':'')+'" style="font-weight:700">'+fnum(s)+'</td></tr>';
+  });
+  h+='<tr style="background:var(--bg3)"><td style="font-weight:900">الإجمالي</td><td>'+rows.length+'</td><td style="font-weight:900">'+fnum(tot)+'</td></tr>';
+  h+='</tbody></table></div>';
+  if(!rows.length){ h+='<div class="empty"><div class="ico">🧾</div><p>مفيش حركات على العميل ده</p></div>'; }
+  else{
+    h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>النوع</th><th>المبلغ</th><th>مرجع</th><th>ملاحظات</th><th>سطر الشيت</th><th></th></tr></thead><tbody>';
+    rows.slice().reverse().forEach(function(e){
+      h+='<tr><td>'+fmtDate(e.entry_date)+'</td><td>'+escHtml(custKindName(e.kind_id))+'</td><td>'+escHtml(e.entry_type||'')+'</td>'
+        +'<td class="'+((+e.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(e.amount)+'</td>'
+        +'<td>'+escHtml(e.reference||'-')+'</td><td style="font-size:12px;color:var(--text2)">'+escHtml(e.notes||'-')+'</td>'
+        +'<td style="font-size:11px;color:var(--text3)">'+(e.source_row||'-')+'</td>'
+        +'<td><button class="btn btn-danger btn-sm" onclick="deleteEntry('+e.id+')">🗑️</button></td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  root.innerHTML=h;
+}
+function openEntryModal(){
+  if(!custViewId){toast('اختار عميل الأول','error');return;}
+  if(!needPerm('customers','add'))return;
+  var ks=document.getElementById('em-kind');
+  ks.innerHTML=(allCustKinds||[]).map(function(k){return '<option value="'+k.id+'">'+escHtml(k.name)+'</option>';}).join('');
+  var ts=document.getElementById('em-type');
+  ts.innerHTML=CUST_TYPES.map(function(t){return '<option value="'+t+'">'+t+'</option>';}).join('');
+  document.getElementById('em-date').value=new Date().toISOString().slice(0,10);
+  document.getElementById('em-amount').value='';
+  document.getElementById('em-ref').value='';
+  document.getElementById('em-notes').value='';
+  openModal('entry-modal');
+}
+async function saveEntry(){
+  var kind=document.getElementById('em-kind').value;
+  var type=document.getElementById('em-type').value;
+  var date=document.getElementById('em-date').value;
+  var amt=Number(document.getElementById('em-amount').value);
+  if(!kind){toast('اختار البند','error');return;}
+  if(!date){toast('أدخل التاريخ','error');return;}
+  if(!amt){toast('أدخل مبلغ','error');return;}
+  var val=CUST_NEG[type]?-Math.abs(amt):amt;
+  var payload={customer_id:custViewId,kind_id:Number(kind),entry_type:type,entry_date:date,amount:val,
+    reference:document.getElementById('em-ref').value.trim()||null,
+    notes:document.getElementById('em-notes').value.trim()||null};
+  var r=await sb.from('customer_entries').insert(payload);
+  if(r.error){toast('خطأ: '+r.error.message,'error');return;}
+  toast('تم الحفظ ✅','success');
+  closeModal('entry-modal');
+  await loadCustAgg(); renderCustAccount();
+}
+async function deleteEntry(id){
+  if(!needPerm('customers','delete'))return;
+  if(!confirm('حذف الحركة دي؟'))return;
+  var r=await sb.from('customer_entries').delete().eq('id',id);
+  if(r.error){toast('تعذّر الحذف: '+r.error.message,'error');return;}
+  toast('تم الحذف','success');
+  await loadCustAgg(); renderCustAccount();
+}
+function custReportRows(){
+  var out=[];
+  (allCustomers||[]).forEach(function(c){
+    var a=custAgg[c.id]||{total:0,n:0,kinds:{}};
+    if(!a.n)return;
+    var row={unit:c.unit_no||'',name:c.name||'',proj:custProjName(c.project_id)};
+    (allCustKinds||[]).forEach(function(k){row['k'+k.id]=a.kinds[k.id]||0;});
+    row.total=a.total;
+    out.push(row);
+  });
+  return out;
+}
+function loadCustReport(){
+  var box=document.getElementById('cust-report-root'); if(!box)return;
+  var rows=custReportRows();
+  if(!rows.length){box.innerHTML='<div class="empty"><div class="ico">📊</div><p>مفيش مدفوعات لسه</p></div>';return;}
+  var h='<div class="tbl-wrap"><table><thead><tr><th>رقم الوحدة</th><th>اسم العميل</th><th>المشروع</th>'
+    +(allCustKinds||[]).map(function(k){return '<th>'+escHtml(k.name)+'</th>';}).join('')
+    +'<th>الإجمالي</th></tr></thead><tbody>';
+  var tcol={},gt=0;
+  rows.forEach(function(r){
+    h+='<tr><td style="font-weight:600">'+escHtml(r.unit)+'</td><td>'+escHtml(r.name)+'</td><td>'+escHtml(r.proj)+'</td>';
+    (allCustKinds||[]).forEach(function(k){
+      var v=r['k'+k.id]||0; tcol[k.id]=(tcol[k.id]||0)+v;
+      h+='<td class="'+(v<0?'cu-neg':'')+'">'+(v?fnum(v):'')+'</td>';
+    });
+    gt+=r.total;
+    h+='<td style="font-weight:700">'+fnum(r.total)+'</td></tr>';
+  });
+  h+='<tr style="background:var(--bg3)"><td colspan="3" style="font-weight:900">الإجمالي</td>';
+  (allCustKinds||[]).forEach(function(k){h+='<td style="font-weight:900">'+fnum(tcol[k.id]||0)+'</td>';});
+  h+='<td style="font-weight:900">'+fnum(gt)+'</td></tr></tbody></table></div>';
+  box.innerHTML=h;
+}
+function exportCustReport(){
+  var rows=custReportRows();
+  if(!rows.length){toast('مفيش داتا للتصدير','error');return;}
+  var headers=['رقم الوحدة','اسم العميل','المشروع'].concat((allCustKinds||[]).map(function(k){return k.name;})).concat(['الإجمالي']);
+  var data=rows.map(function(r){
+    var a=[r.unit,r.name,r.proj];
+    (allCustKinds||[]).forEach(function(k){a.push(r['k'+k.id]||0);});
+    a.push(r.total); return a;
+  });
+  xlsxPretty('مدفوعات-العملاء.xlsx',[{name:'مدفوعات العملاء',headers:headers,rows:data}]);
+}
+function exportCustomers(){
+  if(!(allCustomers||[]).length){toast('مفيش عملاء','error');return;}
+  var headers=['الكود','رقم الوحدة','اسم العميل','المشروع','التليفون','سعر الوحدة','إجمالي المدفوع','عدد الحركات'];
+  var data=allCustomers.map(function(c){var a=custAgg[c.id]||{total:0,n:0};
+    return [c.code||'',c.unit_no||'',c.name||'',custProjName(c.project_id),c.phone||'',c.unit_price!=null?c.unit_price:'',a.total,a.n];});
+  xlsxPretty('العملاء.xlsx',[{name:'العملاء',headers:headers,rows:data}]);
+}
+async function exportCustAccount(){
+  var c=(allCustomers||[]).filter(function(x){return x.id===custViewId;})[0];
+  if(!c){toast('اختار عميل الأول','error');return;}
+  var r=await sb.from('customer_entries').select('*').eq('customer_id',c.id).order('entry_date',{ascending:true}).order('id');
+  var rows=r.data||[];
+  if(!rows.length){toast('مفيش حركات','error');return;}
+  var headers=['التاريخ','البند','النوع','المبلغ','مرجع','ملاحظات','سطر الشيت'];
+  var data=rows.map(function(e){return [fmtDate(e.entry_date),custKindName(e.kind_id),e.entry_type||'',(+e.amount)||0,e.reference||'',e.notes||'',e.source_row||''];});
+  xlsxPretty('حساب-'+(c.unit_no||'عميل')+'.xlsx',[{name:'حساب العميل',headers:headers,rows:data}]);
+}
+async function loadCustReview(){
+  var box=document.getElementById('cust-review-root'); if(!box)return;
+  box.innerHTML='<div class="loading"><div class="spinner"></div></div>';
+  var data=[],from=0;
+  while(true){
+    var r=await sb.from('customer_import_rows').select('*').eq('needs_review',true).order('source_row').range(from,from+999);
+    if(r.error){box.innerHTML='<div class="empty"><div class="ico">⚠️</div><p>'+escHtml(r.error.message)+'</p></div>';return;}
+    var page=r.data||[]; data=data.concat(page);
+    if(page.length<1000)break; from+=1000;
+  }
+  custRevRows=data; renderCustReview();
+}
+function renderCustReview(){
+  var box=document.getElementById('cust-review-root'); if(!box)return;
+  var f=document.getElementById('rev-filter')?.value||'';
+  var data=(custRevRows||[]).filter(function(r){return !f||(r.review_note||'').indexOf(f)>=0;});
+  if(!data.length){box.innerHTML='<div class="empty"><div class="ico">✅</div><p>مفيش سطور بالملاحظة دي</p></div>';return;}
+  var h='<div class="cu-rev">'+data.length+' سطر محتاج مراجعة من إجمالي '+(custRevRows||[]).length+'. الأرقام والملاحظات زي ما هي في الشيت — عدّلها في الشيت أو من حساب العميل.</div>';
+  h+='<div class="tbl-wrap"><table><thead><tr><th>سطر الشيت</th><th>رقم الوحدة</th><th>الاسم</th><th>التاريخ</th><th>النوع</th><th>قيمة الوحدة</th><th>الصيانة</th><th>التعديلات</th><th>عمود I</th><th>الملاحظة</th><th>ملاحظات الشيت</th></tr></thead><tbody>';
+  data.forEach(function(r){
+    h+='<tr><td style="font-family:monospace">'+r.source_row+'</td><td>'+escHtml(r.unit_raw||'—')+'</td><td>'+escHtml(r.name_raw||'')+'</td>'
+      +'<td>'+fmtDate(r.entry_date)+'</td><td>'+escHtml(r.pay_type_raw||'—')+'</td>'
+      +'<td>'+(r.unit_val!=null?fnum(r.unit_val):'')+'</td><td>'+(r.maint!=null?fnum(r.maint):'')+'</td>'
+      +'<td>'+(r.mods!=null?fnum(r.mods):'')+'</td><td>'+(r.col_i!=null?fnum(r.col_i):'')+'</td>'
+      +'<td style="font-size:11px;color:#f59e0b">'+escHtml(r.review_note||'')+'</td>'
+      +'<td style="font-size:11px;color:var(--text2)">'+escHtml(r.notes||'')+'</td></tr>';
+  });
+  h+='</tbody></table></div>';
+  box.innerHTML=h;
+}
+function exportCustReview(){
+  if(!(custRevRows||[]).length){toast('مفيش سطور للمراجعة','error');return;}
+  var headers=['سطر الشيت','رقم الوحدة','الاسم','التاريخ','النوع','قيمة الوحدة','الصيانة','التعديلات','عمود I','الملاحظة','ملاحظات الشيت'];
+  var data=custRevRows.map(function(r){return [r.source_row,r.unit_raw||'',r.name_raw||'',r.entry_date||'',r.pay_type_raw||'',
+    r.unit_val!=null?r.unit_val:'',r.maint!=null?r.maint:'',r.mods!=null?r.mods:'',r.col_i!=null?r.col_i:'',r.review_note||'',r.notes||''];});
+  xlsxPretty('سطور-محتاجة-مراجعة.xlsx',[{name:'مراجعة',headers:headers,rows:data}]);
 }
 </script>
 </body>
