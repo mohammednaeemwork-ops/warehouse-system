@@ -267,6 +267,11 @@ tr:hover td{background:#ffffff05;}
 .ai-btn:hover{color:var(--accent);background:var(--bg2);}
 .ai-btn svg{display:block;}
 .ai-hbtns{display:flex;gap:2px;align-items:center;flex:0 0 auto;}
+/* ===== v70: زرار تنزيل Excel تحت جواب المساعد ===== */
+.ai-dl{align-self:flex-end;max-width:90%;display:flex;align-items:center;gap:8px;padding:0 4px;flex-wrap:wrap;}
+.ai-dl-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--bg3);border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-family:Cairo,sans-serif;font-size:12px;font-weight:700;cursor:pointer;}
+.ai-dl-btn:hover{background:var(--accent);color:#fff;}
+.ai-dl-note{font-size:10px;color:var(--text3);}
 @media(max-width:768px){
   #ai-panel{left:12px;right:12px;width:auto;height:min(64vh,460px);bottom:12px;}
   #ai-panel.max{left:12px;right:12px;width:auto;height:min(82vh,700px);}
@@ -9295,6 +9300,31 @@ function aiSources(list){
 }
 function aiKey(ev){if(ev&&ev.key==='Enter'&&!ev.shiftKey){ev.preventDefault();aiSend();}}
 function aiSetBusy(on){aiSending=!!on;var btn=document.getElementById('ai-send');if(btn)btn.disabled=!!on;}
+function aiTableButton(tbl){
+  var b=aiBody();if(!b||!tbl||!tbl.rows||!tbl.rows.length)return;
+  var w=document.createElement('div');w.className='ai-dl';
+  var btn=document.createElement('button');btn.type='button';btn.className='ai-dl-btn';
+  btn.textContent='\u2B07\uFE0F تنزيل Excel';
+  btn.onclick=function(){aiDownloadTable(tbl);};
+  w.appendChild(btn);
+  var note=document.createElement('span');note.className='ai-dl-note';
+  note.textContent=tbl.truncated?('أول '+tbl.rows.length+' صف'):(tbl.rows.length+' صف');
+  w.appendChild(note);
+  b.appendChild(w);aiScroll();
+}
+function aiDownloadTable(tbl){
+  try{
+    var cols=(tbl.columns&&tbl.columns.length)?tbl.columns:Object.keys((tbl.rows&&tbl.rows[0])||{}).map(function(k){return{key:k,label:k};});
+    if(!cols.length)return;
+    var headers=cols.map(function(c){return String(c.label||c.key);});
+    var rows=tbl.rows.map(function(r){return cols.map(function(c){var v=r?r[c.key]:'';return(v===null||v===undefined)?'':v;});});
+    var title=String(tbl.title||'تقرير').replace(/[\\\/:*?"<>|]/g,'-').slice(0,40);
+    var d=new Date(),p2=function(n){return String(n).padStart(2,'0');};
+    var stamp=d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+    if(typeof xlsxPretty!=='function'){if(typeof toast==='function')toast('تصدير Excel مش متاح دلوقتي','error');return;}
+    xlsxPretty('المساعد-'+title+'-'+stamp+'.xlsx',[{name:title||'تقرير',headers:headers,rows:rows}]);
+  }catch(e){if(typeof toast==='function')toast('تعذّر تجهيز الملف','error');}
+}
 async function aiSend(){
   if(aiSending)return;
   var inp=document.getElementById('ai-input');if(!inp)return;
@@ -9320,6 +9350,7 @@ async function aiSend(){
   if(!ans.trim()){aiBubble('err',AI_TEXT.noData);return;}
   aiBubble('bot',ans);
   aiSources(res.sources);
+  aiTableButton(res.table);
 }
 </script>
 </body>
