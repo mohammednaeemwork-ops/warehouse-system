@@ -1404,7 +1404,7 @@ tr:hover td{background:#ffffff05;}
     <div class="modal-body">
       <div class="form-row">
         <div class="form-group"><label>البند</label><select id="em-kind"></select></div>
-        <div class="form-group"><label>نوع الحركة</label><select id="em-type" onchange="emToggleState()"></select></div>
+        <div class="form-group"><label>نوع الحركة</label><select id="em-type"></select></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>التاريخ</label><input type="date" id="em-date"></div>
@@ -1414,11 +1414,7 @@ tr:hover td{background:#ffffff05;}
         <div class="form-group"><label>مرجع (إيصال / شيك)</label><input type="text" id="em-ref"></div>
         <div class="form-group"><label>ملاحظات</label><input type="text" id="em-notes"></div>
       </div>
-      <div class="form-row" id="em-state-row" style="display:none">
-        <div class="form-group"><label>حالة الشيك</label><select id="em-state"></select></div>
-        <div class="form-group" style="justify-content:flex-end"><div id="em-state-hint" style="font-size:11px;color:var(--text3);line-height:1.7"></div></div>
-      </div>
-      <div style="font-size:11px;color:var(--text3)">المردودات والردود بتتسجل بالسالب تلقائي. اكتب المبلغ بالموجب وهوا هيحوّله.</div>
+            <div style="font-size:11px;color:var(--text3)">المردودات والردود بتتسجل بالسالب تلقائي. اكتب المبلغ بالموجب وهوا هيحوّله.</div>
     </div>
     <div class="modal-footer"><button class="btn btn-ghost" onclick="closeModal('entry-modal')">إلغاء</button><button class="btn btn-success" onclick="saveEntry()">💾 حفظ</button></div>
   </div>
@@ -1518,7 +1514,7 @@ document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // AUTO-UPDATE CHECK FOR CONTENT CHANGES
 // APP_VERSION must be bumped (and version.json updated to match) every time index.html is redeployed.
-const APP_VERSION='2026.08.27.19'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
+const APP_VERSION='2026.12.07.89'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -9773,14 +9769,13 @@ async function renderCustAccount(){
   h+='</tbody></table></div>';
   if(!rows.length){ h+='<div class="empty"><div class="ico">🧾</div><p>مفيش حركات على العميل ده</p></div>'; }
   else{
-    h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>النوع</th><th>الحالة</th><th>المبلغ</th><th>مرجع</th><th>ملاحظات</th><th>سطر الشيت</th><th></th></tr></thead><tbody>';
+    h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>البند</th><th>النوع</th><th>المبلغ</th><th>مرجع</th><th>ملاحظات</th><th>سطر الشيت</th><th></th></tr></thead><tbody>';
     rows.slice().reverse().forEach(function(e){
       h+='<tr><td>'+fmtDate(e.entry_date)+'</td><td>'+escHtml(custKindName(e.kind_id))+'</td><td>'+escHtml(e.entry_type||'')+'</td>'
-        +'<td>'+custStateBadge(e)+'</td>'
         +'<td class="'+((+e.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(e.amount)+'</td>'
         +'<td>'+escHtml(e.reference||'-')+'</td><td style="font-size:12px;color:var(--text2)">'+escHtml(e.notes||'-')+'</td>'
         +'<td style="font-size:11px;color:var(--text3)">'+(e.source_row||'-')+'</td>'
-        +'<td style="white-space:nowrap"><button class="btn btn-ghost btn-sm" onclick="openEntryModal('+e.id+')" title="تعديل">✏️</button> '
+        +'<td style="white-space:nowrap"><button class="btn btn-accent btn-sm" onclick="openEntryModal('+e.id+')" title="تعديل الحركة">✏️ تعديل</button> '
         +'<button class="btn btn-danger btn-sm" onclick="deleteEntry('+e.id+')">🗑️</button></td></tr>';
     });
     h+='</tbody></table></div>';
@@ -9819,26 +9814,9 @@ function openEntryModal(entryId){
     document.getElementById('em-notes').value='';
     document.getElementById('em-amount').title='';
   }
-  var ss=document.getElementById('em-state');
-  ss.innerHTML=['','محصل','مرفوض','اترد للعميل'].map(function(v){
-    return '<option value="'+v+'">'+(v||'بدون حالة')+'</option>';
-  }).join('');
-  ss.value=(e&&e.cheque_state)?e.cheque_state:'';
-  emToggleState();
   openModal('entry-modal');
 }
 var EM_ID=null;
-function emToggleState(){
-  var row=document.getElementById('em-state-row');
-  var type=document.getElementById('em-type').value;
-  var hint=document.getElementById('em-state-hint');
-  var show=!!CUST_STATE_TYPES[type];
-  if(!CUST_HAS_STATE){ show=false; }
-  row.style.display=show?'':'none';
-  if(hint)hint.textContent=show?'الحالة للعرض بس. المدفوع بيتغيّر من تعديل المبلغ نفسه':'';
-  var sb=document.getElementById('em-state');
-  if(sb&&show&&sb.value&&['محصل','مرفوض','اترد للعميل'].indexOf(sb.value)<0)sb.value='';
-}
 async function saveEntry(){
   var kind=document.getElementById('em-kind').value;
   var type=document.getElementById('em-type').value;
@@ -9851,10 +9829,6 @@ async function saveEntry(){
   var payload={kind_id:Number(kind),entry_type:type,entry_date:date,amount:val,
     reference:document.getElementById('em-ref').value.trim()||null,
     notes:document.getElementById('em-notes').value.trim()||null};
-  if(CUST_HAS_STATE&&CUST_STATE_TYPES[type]){
-    var sv=document.getElementById('em-state').value;
-    payload.cheque_state=sv||null;
-  }
   var r;
   if(EM_ID!=null){
     if(!needPerm('customers','edit'))return;
@@ -10374,7 +10348,7 @@ async function renderCustAccount(){
         +'<td class="'+((+e.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(e.amount)+'</td>'
         +'<td>'+escHtml(e.reference||'-')+'</td><td style="font-size:12px;color:var(--text2)">'+escHtml(e.notes||'-')+'</td>'
         +'<td style="font-size:11px;color:var(--text3)">'+(e.source_row||'-')+'</td>'
-        +'<td><button class="btn btn-danger btn-sm" onclick="deleteEntry('+e.id+')">🗑️</button></td></tr>';
+        +'<td style="white-space:nowrap"><button class="btn btn-accent btn-sm" onclick="openEntryModal('+e.id+')" title="تعديل الحركة">✏️ تعديل</button> '+'<button class="btn btn-danger btn-sm" onclick="deleteEntry('+e.id+')">🗑️</button></td></tr>';
     });
     h+='</tbody></table></div>';
   }
@@ -10919,7 +10893,7 @@ async function renderCustAccount(){
         +'<td class="'+((+e.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(e.amount)+'</td>'
         +'<td>'+escHtml(e.reference||'-')+'</td><td style="font-size:12px;color:var(--text2)">'+escHtml(e.notes||'-')+'</td>'
         +'<td style="font-size:11px;color:var(--text3)">'+(e.source_row||'-')+'</td>'
-        +'<td><button class="btn btn-danger btn-sm" onclick="deleteEntry('+e.id+')">🗑️</button></td></tr>';
+        +'<td style="white-space:nowrap"><button class="btn btn-accent btn-sm" onclick="openEntryModal('+e.id+')" title="تعديل الحركة">✏️ تعديل</button> '+'<button class="btn btn-danger btn-sm" onclick="deleteEntry('+e.id+')">🗑️</button></td></tr>';
     });
     h+='</tbody></table></div>';
   }
@@ -11953,22 +11927,16 @@ async function custPayReport(){
   function box(t){return byType[t]||{n:0,sum:0};}
   var cash=box('نقدي'), coll=box('شيكات محصله'), unk=box('غير محدد');
   var agel=rows.filter(function(x){return x.entry_type==='شيكات اجله';});
-  var pend=agel.filter(function(x){return !x.cheque_state;});
-  var rej=agel.filter(function(x){return x.cheque_state==='مرفوض';});
-  var ret=agel.filter(function(x){return x.cheque_state==='اترد للعميل';});
-  var done=agel.filter(function(x){return x.cheque_state==='محصل';});
   function ssum(a){return a.reduce(function(s,x){return s+(+x.amount||0);},0);}
-  var pendSum=ssum(pend), rejSum=ssum(rej), retSum=ssum(ret), doneSum=ssum(done);
+  var agelSum=ssum(agel);
   var h='<div class="cu-grid" style="margin-bottom:12px">'
     +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v cu-tot">'+fnum(total)+'</div><div class="l">'+custN(rows.length)+' حركة</div></div>'
     +'<div class="cu-box"><div class="l">نقدي</div><div class="v">'+fnum(cash.sum)+'</div><div class="l">'+custN(cash.n)+' حركة</div></div>'
     +'<div class="cu-box"><div class="l">شيكات محصله</div><div class="v">'+fnum(coll.sum)+'</div><div class="l">'+custN(coll.n)+' حركة</div></div>'
-    +'<div class="cu-box"><div class="l">شيكات آجلة لسه محتاجة تحصيل</div><div class="v" style="color:#f59e0b">'+fnum(pendSum)+'</div><div class="l">'+custN(pend.length)+' شيك — منهم '+fnum(doneSum)+' اتعلّم «محصل»</div></div>'
-    +'<div class="cu-box"><div class="l">شيكات مرفوضة</div><div class="v cu-neg">'+fnum(rejSum)+'</div><div class="l">'+custN(rej.length)+' شيك</div></div>'
-    +'<div class="cu-box"><div class="l">اتردت للعميل</div><div class="v" style="color:#f59e0b">'+fnum(retSum)+'</div><div class="l">'+custN(ret.length)+' شيك</div></div>'
+    +'<div class="cu-box"><div class="l">شيكات آجلة</div><div class="v" style="color:#f59e0b">'+fnum(agelSum)+'</div><div class="l">'+custN(agel.length)+' شيك</div></div>'
     +'<div class="cu-box"><div class="l">غير محدد</div><div class="v '+(unk.n?'cu-neg':'')+'">'+fnum(unk.sum)+'</div><div class="l">'+custN(unk.n)+' حركة</div></div>'
     +'</div>';
-  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">«إجمالي المدفوع» = مجموع كل الحركات زي كارت العميل بالظبط. الشيكات الآجلة داخلة فيه من الأول، ومكتوب جانبها اللي لسه محتاج تحصيل عشان الفرق يبقى واضح.</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">«إجمالي المدفوع» = مجموع كل الحركات زي كارت العميل بالظبط. الشيكات الآجلة داخلة فيه من الأول.</div>';
 
   /* جدول الأنواع */
   h+='<div class="card-header" style="padding:0 0 8px"><h3 style="font-size:14px">المدفوع لكل نوع</h3></div>';
@@ -11985,35 +11953,17 @@ async function custPayReport(){
   h+='<tr style="background:var(--bg3)"><td style="font-weight:900">الإجمالي</td><td style="font-weight:900">'+custN(rows.length)+'</td><td style="font-weight:900">'+fnum(total)+'</td><td></td></tr>';
   h+='</tbody></table></div>';
 
-  /* شيكات محتاجة متابعة */
-  var follow=agel.filter(function(x){return !x.cheque_state||x.cheque_state==='مرفوض'||x.cheque_state==='اترد للعميل';})
-    .sort(function(x,y){return String(y.entry_date||'').localeCompare(String(x.entry_date||''));});
-  h+='<div class="card-header" style="padding:0 0 8px"><h3 style="font-size:14px">شيكات محتاجة متابعة ('+custN(follow.length)+')</h3></div>';
-  if(!follow.length){
-    h+='<div class="msg success" style="margin-bottom:14px">مفيش شيكات آجلة محتاجة متابعة في الفلتر ده.</div>';
-  }else{
-    h+='<div class="tbl-wrap" style="margin-bottom:14px;max-height:340px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>الوحدة</th><th>العميل</th><th>البند</th><th>المرجع (الشيك)</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>';
-    follow.slice(0,300).forEach(function(x){
-      var c=custById(x.customer_id);
-      h+='<tr><td>'+fmtDate(x.entry_date)+'</td><td>'+escHtml((c&&c.unit_no)||'—')+'</td><td style="font-size:12px">'+escHtml((c&&c.name)||'')+'</td>'
-        +'<td>'+escHtml(custKindName(x.kind_id))+'</td><td>'+escHtml(x.reference||'—')+'</td><td>'+custStateBadge(x)+'</td>'
-        +'<td class="'+((+x.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(x.amount)+'</td></tr>';
-    });
-    h+='</tbody></table></div>';
-    if(follow.length>300)h+='<div style="font-size:11px;color:var(--text3);margin:-8px 0 14px">معروض أول 300 شيك — الباقي في ملف الإكسل.</div>';
-  }
-
   /* تفصيل كل الحركات */
   var det=rows.slice().sort(function(x,y){
     var a=String(y.entry_date||''),b=String(x.entry_date||'');
     return a===b?((+y.id)-(+x.id)):a.localeCompare(b);
   });
   h+='<div class="card-header" style="padding:0 0 8px"><h3 style="font-size:14px">تفصيل كل الحركات ('+custN(det.length)+')</h3></div>';
-  h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الوحدة</th><th>العميل</th><th>البند</th><th>النوع</th><th>الحالة</th><th>المبلغ</th><th>مرجع</th><th>ملاحظات</th></tr></thead><tbody>';
+  h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الوحدة</th><th>العميل</th><th>البند</th><th>النوع</th><th>المبلغ</th><th>مرجع</th><th>ملاحظات</th></tr></thead><tbody>';
   det.slice(0,CUST_PAY_LIMIT).forEach(function(x){
     var c=custById(x.customer_id);
     h+='<tr><td>'+fmtDate(x.entry_date)+'</td><td>'+escHtml((c&&c.unit_no)||'—')+'</td><td style="font-size:12px">'+escHtml((c&&c.name)||'')+'</td>'
-      +'<td>'+escHtml(custKindName(x.kind_id))+'</td><td>'+escHtml(x.entry_type||'')+'</td><td>'+custStateBadge(x)+'</td>'
+      +'<td>'+escHtml(custKindName(x.kind_id))+'</td><td>'+escHtml(x.entry_type||'')+'</td>'
       +'<td class="'+((+x.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(x.amount)+'</td>'
       +'<td style="font-size:11px">'+escHtml(x.reference||'—')+'</td>'
       +'<td style="font-size:11px;color:var(--text2)">'+escHtml(x.notes||'')+'</td></tr>';
@@ -12024,7 +11974,7 @@ async function custPayReport(){
     h+='<div style="margin-top:10px;text-align:center"><button class="btn btn-ghost" onclick="custPayMore()">عرض '+custN(Math.min(200,det.length-CUST_PAY_LIMIT))+' كمان ('+custN(det.length-CUST_PAY_LIMIT)+' فاضل)</button></div>';
   }
   root.innerHTML=h;
-  CUST_PAY_VIEW={rows:rows,byType:byType,total:total,pend:pend,rej:rej,ret:ret,done:done,follow:follow,det:det};
+  CUST_PAY_VIEW={rows:rows,byType:byType,total:total,agel:agel,det:det};
 }
 var CUST_PAY_VIEW=null;
 function custPayMore(){ CUST_PAY_LIMIT+=200; custPayReport(); }
@@ -12038,26 +11988,18 @@ function exportCustPayReport(){
   s1.push(['إجمالي المدفوع',v.total]);
   s1.push(['عدد الحركات',v.rows.length]);
   Object.keys(v.byType).forEach(function(k){s1.push(['المدفوع - '+k,v.byType[k].sum]);});
-  s1.push(['شيكات آجلة لسه محتاجة تحصيل',v.pend.reduce(function(s,x){return s+(+x.amount||0);},0)]);
-  s1.push(['عدد الشيكات المحتاجة تحصيل',v.pend.length]);
-  s1.push(['شيكات مرفوضة',v.rej.reduce(function(s,x){return s+(+x.amount||0);},0)]);
-  s1.push(['شيكات اتردت للعميل',v.ret.reduce(function(s,x){return s+(+x.amount||0);},0)]);
+  s1.push(['شيكات آجلة',v.agel.reduce(function(s,x){return s+(+x.amount||0);},0)]);
+  s1.push(['عدد الشيكات الآجلة',v.agel.length]);
   var s2=[['النوع','عدد الحركات','الإجمالي']];
   Object.keys(v.byType).forEach(function(k){s2.push([k,v.byType[k].n,v.byType[k].sum]);});
-  var s3=[['التاريخ','الوحدة','العميل','البند','المرجع','الحالة','المبلغ']];
-  v.follow.forEach(function(x){
-    var c=custById(x.customer_id);
-    s3.push([String(x.entry_date||'').slice(0,10),(c&&c.unit_no)||'',(c&&c.name)||'',custKindName(x.kind_id),x.reference||'',x.cheque_state||'لسه',(+x.amount)||0]);
-  });
-  var s4=[['التاريخ','الوحدة','العميل','البند','النوع','الحالة','المبلغ','مرجع','ملاحظات']];
+  var s4=[['التاريخ','الوحدة','العميل','البند','النوع','المبلغ','مرجع','ملاحظات']];
   v.det.forEach(function(x){
     var c=custById(x.customer_id);
-    s4.push([String(x.entry_date||'').slice(0,10),(c&&c.unit_no)||'',(c&&c.name)||'',custKindName(x.kind_id),x.entry_type||'',x.cheque_state||'',(+x.amount)||0,x.reference||'',x.notes||'']);
+    s4.push([String(x.entry_date||'').slice(0,10),(c&&c.unit_no)||'',(c&&c.name)||'',custKindName(x.kind_id),x.entry_type||'',(+x.amount)||0,x.reference||'',x.notes||'']);
   });
   xlsxPretty('تقرير-التحصيل.xlsx',[
     {name:'المجاميع',headers:s1[0],rows:s1.slice(1)},
     {name:'حسب النوع',headers:s2[0],rows:s2.slice(1)},
-    {name:'شيكات متابعة',headers:s3[0],rows:s3.slice(1)},
     {name:'كل الحركات',headers:s4[0],rows:s4.slice(1)}
   ]);
   toast('التقرير نزل ✅','success');
