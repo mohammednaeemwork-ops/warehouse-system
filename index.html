@@ -234,7 +234,7 @@ tr:hover td{background:#ffffff05;}
 /* ===== v67: المساعد الذكي ===== */
 #ai-fab{position:fixed;left:18px;bottom:18px;z-index:600;width:56px;height:56px;border-radius:50%;border:none;cursor:pointer;background:linear-gradient(135deg,var(--accent),var(--accent2));color:#fff;font-size:24px;box-shadow:0 6px 20px #0008;display:flex;align-items:center;justify-content:center;font-family:Cairo,sans-serif;}
 #ai-fab:hover{transform:translateY(-2px);}
-#ai-panel{position:fixed;top:0;left:0;bottom:0;width:min(380px,92vw);max-width:92vw;background:var(--bg2);border-right:1px solid var(--border);z-index:610;display:none;flex-direction:column;direction:rtl;box-shadow:0 0 30px #0009;}
+#ai-panel{position:fixed;left:18px;bottom:18px;width:340px;height:460px;max-width:calc(100vw - 24px);background:var(--bg2);border:1px solid var(--border);border-radius:14px;z-index:610;display:none;flex-direction:column;direction:rtl;box-shadow:0 12px 36px #000a;overflow:hidden;}
 #ai-panel.open{display:flex;}
 .ai-head{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:8px;background:var(--bg3);}
 .ai-head h3{font-size:15px;font-weight:900;color:var(--text);}
@@ -255,22 +255,27 @@ tr:hover td{background:#ffffff05;}
 #ai-send{padding:9px 14px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-family:Cairo,sans-serif;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;}
 #ai-send:disabled{opacity:.5;cursor:not-allowed;}
 .ai-note{font-size:10px;color:var(--text3);text-align:center;line-height:1.7;}
-/* ===== v68: لوحة المساعد - تصغير/فرد + مقاس الموبايل ===== */
-#ai-panel{transition:width .18s ease;}
-#ai-panel.collapsed{width:46px;}
-#ai-panel.collapsed .ai-head{padding:10px 4px;flex-direction:column;align-items:center;gap:10px;}
-#ai-panel.collapsed .ai-titles{display:none;}
-#ai-panel.collapsed .ai-x{display:none;}
-#ai-panel.collapsed .ai-body,#ai-panel.collapsed .ai-foot{display:none;}
-#ai-panel.collapsed .ai-rail{display:flex;}
-.ai-rail{display:none;flex-direction:column;align-items:center;gap:12px;cursor:pointer;padding:8px 0;width:100%;}
-.ai-rail .ai-rail-ar{font-size:16px;color:var(--text2);line-height:1;}
-.ai-rail .ai-rail-ic{font-size:20px;line-height:1;}
-.ai-rail:hover .ai-rail-ar{color:var(--accent);}
-.ai-btn{background:transparent;border:none;color:var(--text2);font-size:16px;cursor:pointer;line-height:1;padding:2px 4px;}
-.ai-btn:hover{color:var(--accent);}
+/* ===== v69: نافذة محادثة عائمة (زي ماسنجر) ===== */
+#ai-panel{transition:none;}
+#ai-panel.min{height:auto;}
+#ai-panel.min .ai-body,#ai-panel.min .ai-foot{display:none;}
+#ai-panel.min .ai-head p{display:none;}
+#ai-panel.max{width:min(780px,calc(100vw - 36px));height:min(78vh,700px);}
+#ai-panel .ai-head{cursor:pointer;user-select:none;}
+#ai-fab.hide{display:none;}
+.ai-btn{background:transparent;border:none;color:var(--text2);font-size:16px;cursor:pointer;line-height:1;padding:3px 5px;border-radius:6px;}
+.ai-btn:hover{color:var(--accent);background:var(--bg2);}
+.ai-btn svg{display:block;}
 .ai-hbtns{display:flex;gap:2px;align-items:center;flex:0 0 auto;}
-@media(max-width:768px){#ai-panel{max-width:92vw;}.ai-msg{max-width:90%;}.ai-head{padding:12px 12px;}.ai-body{padding:12px;}.ai-foot{padding:9px 12px;}}
+@media(max-width:768px){
+  #ai-panel{left:12px;right:12px;width:auto;height:min(64vh,460px);bottom:12px;}
+  #ai-panel.max{left:12px;right:12px;width:auto;height:min(82vh,700px);}
+  #ai-fab{left:12px;bottom:12px;}
+  .ai-msg{max-width:90%;}
+  .ai-head{padding:12px;}
+  .ai-body{padding:12px;}
+  .ai-foot{padding:9px 12px;}
+}
 
 </style>
 </head>
@@ -332,14 +337,14 @@ tr:hover td{background:#ffffff05;}
 <!-- v67: المساعد الذكي (زر عائم + لوحة محادثة) -->
 <button id="ai-fab" type="button" title="المساعد الذكي" onclick="aiTogglePanel()">🤖</button>
 <div id="ai-panel" dir="rtl">
-  <div class="ai-head">
+  <div class="ai-head" onclick="aiMinToggle()">
     <div class="ai-titles"><h3>مساعد العمار</h3><p>بيقرأ بصلاحياتك</p></div>
     <div class="ai-hbtns">
-      <button class="ai-btn ai-col" type="button" title="تصغير" onclick="aiCollapseToggle()">←</button>
-      <button class="ai-x" type="button" title="إغلاق" onclick="aiClosePanel()">✕</button>
+      <button class="ai-btn ai-min" type="button" title="تصغير" onclick="event.stopPropagation();aiMinToggle()">–</button>
+      <button class="ai-btn ai-max" type="button" title="تكبير" onclick="event.stopPropagation();aiMaxToggle()"><svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5V2h3"/><path d="M12 9v3H9"/></svg></button>
+      <button class="ai-x" type="button" title="إغلاق" onclick="event.stopPropagation();aiClosePanel()">✕</button>
     </div>
   </div>
-  <div class="ai-rail" onclick="aiCollapseToggle()" title="فرد المساعد"><span class="ai-rail-ar">→</span><span class="ai-rail-ic">🤖</span></div>
   <div class="ai-body" id="ai-body">
     <div class="ai-hint">اسأل عن رصيد صنف، تكلفة مشروع، مستخلصات، أو كميات بنود المقايسة.</div>
   </div>
@@ -9246,24 +9251,30 @@ const _stamp={}; function _fresh(k,ms){ return _stamp[k]&&(Date.now()-_stamp[k]<
 var AI_TEXT={notReady:'الخدمة مش جاهزة لسه، جرب بعد شوية',notSignedIn:'لازم تسجل دخول الأول',noData:'مش لاقي بيانات كفاية للسؤال ده',busy:'الخدمة مشغولة، جرب بعد دقيقة'};
 var aiSending=false;
 function aiPanelEl(){return document.getElementById('ai-panel');}
-var aiCollapsed=false;
-function aiOpenPanel(){var p=aiPanelEl();if(!p)return;p.classList.add('open');if(aiCollapsed)p.classList.add('collapsed');else p.classList.remove('collapsed');aiFitViewport();if(!aiCollapsed)setTimeout(function(){var i=document.getElementById('ai-input');if(i)i.focus();},60);}
-function aiClosePanel(){var p=aiPanelEl();if(!p)return;p.classList.remove('open');aiFitViewport();}
-function aiCollapseToggle(){
+var aiState='closed';
+var AI_IC={max:'<svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5V2h3"/><path d="M12 9v3H9"/></svg>',restore:'<svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 2v3H2"/><path d="M9 12V9h3"/></svg>'};
+function aiApply(){
   var p=aiPanelEl();if(!p)return;
-  aiCollapsed=!aiCollapsed;
-  if(aiCollapsed)p.classList.add('collapsed');else p.classList.remove('collapsed');
-  var b=document.querySelector('#ai-panel .ai-col');
-  if(b){b.textContent=aiCollapsed?'\u2192':'\u2190';b.title=aiCollapsed?'فرد':'تصغير';}
+  p.classList.toggle('open',aiState!=='closed');
+  p.classList.toggle('min',aiState==='min');
+  p.classList.toggle('max',aiState==='max');
+  var fab=document.getElementById('ai-fab');if(fab)fab.classList.toggle('hide',aiState!=='closed');
+  var mb=document.querySelector('#ai-panel .ai-max');if(mb){mb.innerHTML=(aiState==='max')?AI_IC.restore:AI_IC.max;mb.title=(aiState==='max')?'استعادة الحجم':'تكبير';}
   aiFitViewport();
-  if(!aiCollapsed)setTimeout(function(){var i=document.getElementById('ai-input');if(i)i.focus();},90);
 }
+function aiFocus(){if(aiState==='min'||aiState==='closed')return;setTimeout(function(){var i=document.getElementById('ai-input');if(i)i.focus();},60);}
+function aiOpenPanel(){if(aiState==='closed')aiState='open';aiApply();aiFocus();}
+function aiClosePanel(){aiState='closed';aiApply();}
+function aiTogglePanel(){if(aiState==='closed')aiOpenPanel();else aiClosePanel();}
+function aiMinToggle(){aiState=(aiState==='min')?'open':'min';aiApply();aiFocus();}
+function aiMaxToggle(){aiState=(aiState==='max')?'open':'max';aiApply();aiFocus();}
 function aiFitViewport(){
   var p=aiPanelEl();if(!p)return;
   var vv=window.visualViewport;
-  if(!vv){p.style.top='';p.style.height='';return;}
-  if(p.classList.contains('open')){p.style.top=vv.offsetTop+'px';p.style.height=vv.height+'px';}
-  else{p.style.top='';p.style.height='';}
+  if(!vv||aiState==='closed'){p.style.bottom='';p.style.maxHeight='';return;}
+  var off=Math.max(0,(window.innerHeight-vv.height-vv.offsetTop));
+  p.style.bottom=(off+(window.innerWidth<=768?12:18))+'px';
+  p.style.maxHeight=Math.max(180,vv.height-24)+'px';
 }
 if(window.visualViewport){window.visualViewport.addEventListener('resize',aiFitViewport);window.visualViewport.addEventListener('scroll',aiFitViewport);}
 window.addEventListener('resize',aiFitViewport);
