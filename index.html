@@ -1139,7 +1139,6 @@ tr:hover td{background:#ffffff05;}
               <option value="">كل الملاحظات</option>
               <option value="بدون رقم وحدة">بدون رقم وحدة</option>
               <option value="نوع السداد فاضي">نوع السداد فاضي</option>
-              <option value="سطر متكرر">سطر متكرر</option>
               <option value="وحدة غير مطابقة">وحدة غير مطابقة للقايمة</option>
               <option value="تحويل بدون">تحويل بدون الطرف التاني</option>
               <option value="مبلغ سالب">مبلغ سالب تحت نوع دفعة</option>
@@ -10021,7 +10020,7 @@ function custReadFile(ev,kind,mode){
 /* ---------- المعاينة والتحقق ---------- */
 function custPreviewEntries(aoa,mode){
   var kinds=(allCustKinds||[]).map(function(k){return k.name;});
-  var ok=[],rej=[],seen={};
+  var ok=[],rej=[];
   for(var i=1;i<aoa.length;i++){
     var r=aoa[i]||[];
     var unit=String(r[0]==null?'':r[0]).trim();
@@ -10049,14 +10048,16 @@ function custPreviewEntries(aoa,mode){
     if(!why&&typeof amt!=='number')why='المبلغ مش رقم';
     if(!why&&amt===0)why='المبلغ صفر';
     if(!why&&date&&!custIsDate(date))why='التاريخ مش مفهوم — استخدم تاريخ إكسل أو 2024-05-12';
-    var key=(cust&&cust!=='AMB'?cust.id:'')+'|'+kind+'|'+type+'|'+date+'|'+amt;
-    if(!why&&!eid){
-      if(seen[key])why='مكرر جوه الشيت (نفس السطر ' + seen[key] + ')';
-      else seen[key]=rowNo;
-    }
     var o={row:rowNo,unit:unit,name:name,entry_id:eid,kind:kind,type:type,date:date,amount:amt,notes:notes};
     if(why)rej.push({row:rowNo,unit:unit,reason:why}); else ok.push(o);
   }
+  var tot=0,umap={};
+  ok.forEach(function(o){ tot+=(typeof o.amount==='number'?o.amount:0); umap[custNorm(o.unit)]=1; });
+  CUST_IMP_FP={fp:custSheetHash(ok.map(function(o){
+      return [custNorm(o.unit),o.kind,o.type,o.date,
+        (typeof o.amount==='number'?o.amount.toFixed(2):String(o.amount)),
+        custNorm(o.notes||'')].join('~'); })),
+    total:Math.round(tot*100)/100, units:Object.keys(umap).length};
   custShowPreview('entries',ok,rej,mode);
 }
 
@@ -10099,11 +10100,46 @@ function custPreviewReview(aoa){
 }
 
 /* ---------- شاشة المعاينة ---------- */
+var CUST_IMP_FP=null;
+function custSheetHash(lines){
+  var s=(lines||[]).slice().sort().join('\n');
+  var h1=0xdeadbeef^s.length,h2=0x41c6ce57^s.length;
+  for(var i=0;i<s.length;i++){
+    var ch=s.charCodeAt(i);
+    h1=Math.imul(h1^ch,2654435761); h2=Math.imul(h2^ch,1597334677);
+  }
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
+  h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return ('0000000'+(h2>>>0).toString(16)).slice(-8)+('0000000'+(h1>>>0).toString(16)).slice(-8)+'-'+(lines||[]).length;
+}
+async function custConfirmSameSheet(st){
+  try{
+    var r=await sb.from('customer_import_batches').select('rows_count,total_amount,created_at').eq('fingerprint',st.fp).limit(1);
+    if(r.error||!r.data||!r.data.length)return true;
+    var b=r.data[0];
+    return confirm('⚠️ الشيت ده اترفع قبل كده\n\nتاريخ الرفع: '+fmtDate(b.created_at)
+      +'\nعدد السطور وقتها: '+b.rows_count
+      +'\nإجمالي المبالغ: '+fnum(b.total_amount)
+      +'\n\nلو رفعته تاني كل سطر هيتكرر. متأكد إنك عايز ترفعه تاني؟');
+  }catch(e){ return true; }
+}
+async function custRecordSheet(st){
+  try{
+    if(!st||!st.fp)return;
+    await sb.from('customer_import_batches').upsert({fingerprint:st.fp,
+      source:(st.mode==='cust'?'حساب عميل':'استيراد حركات'),
+      rows_count:st.ok.length,total_amount:(st.total||0),units_count:(st.units||0),
+      created_by:(typeof CU!=='undefined'&&CU?CU.id:null)},{onConflict:'fingerprint'});
+  }catch(e){}
+}
 function custShowPreview(kind,ok,rej,mode){
   var ins=0,upd=0;
   if(kind==='entries'){ ok.forEach(function(o){ if(o.entry_id)upd++; else ins++; }); }
   else { ok.forEach(function(o){ if(o.action==='تصحيح')ins++; else upd++; }); }
-  custImpState={kind:kind,ok:ok,rej:rej,mode:mode};
+  custImpState={kind:kind,ok:ok,rej:rej,mode:mode,
+    fp:(kind==='entries'&&CUST_IMP_FP?CUST_IMP_FP.fp:null),
+    total:(kind==='entries'&&CUST_IMP_FP?CUST_IMP_FP.total:0),
+    units:(kind==='entries'&&CUST_IMP_FP?CUST_IMP_FP.units:0)};
   var body=document.getElementById('cim-body');
   var h='<div class="cu-grid" style="margin-bottom:12px">'
     +'<div class="cu-box"><div class="l">سطور الملف</div><div class="v">'+(ok.length+rej.length)+'</div></div>'
@@ -10281,10 +10317,12 @@ async function custApplyImport(){
   try{
     var res=null,r;
     if(st.kind==='entries'){
+      if(st.fp&&!(await custConfirmSameSheet(st))){ btn.disabled=false; btn.textContent=old; return; }
       r=await sb.rpc('cust_apply_entries',{p_rows:st.ok,p_customer_id:(st.mode==='cust'?custViewId:null)});
       if(r.error)throw r.error;
       res=r.data||{};
       toast('اتضاف '+(res.inserted||0)+' حركة واتعدل '+(res.updated||0),'success');
+      if(!(res.rejected&&res.rejected.length))await custRecordSheet(st);
     }else{
       r=await sb.rpc('cust_apply_review',{p_rows:st.ok,p_batch:(st.batch||null)});
       if(r.error)throw r.error;
@@ -10422,6 +10460,7 @@ function custPreviewDues(aoa){
   var cols=found.cols;
   var knorm={}; (allCustKinds||[]).forEach(function(k){knorm[custNorm(k.name)]=k.name;});
   var ok=[],rej=[],seen={},skipped=0;
+  var rep=0;
   for(var r=found.hi+1;r<aoa.length;r++){
     var row=aoa[r]||[], rowNo=r+1;
     var unit=String(row[cols.unit]==null?'':row[cols.unit]).trim();
@@ -10448,13 +10487,13 @@ function custPreviewDues(aoa){
     }
     if(!why){
       var key=custNorm(unit)+'|'+custNorm(kind)+'|'+year;
-      if(seen[key])why='مكرر جوه الشيت'; else seen[key]=1;
+      if(seen[key]){rep++;} else seen[key]=1;
     }
     if(why)rej.push({row:rowNo,unit:unit,reason:why});
     else ok.push({row:rowNo,unit:unit,name:name,kind:kind,year:year,amount:amt,notes:notes});
   }
   custImpState={kind:'dues',ok:ok,rej:rej,mode:'bulk',skipped:skipped};
-  custPreviewRender('dues',ok,rej,skipped);
+  custPreviewRender('dues',ok,rej,skipped,rep);
 }
 
 /* ---------- معاينة العملاء ---------- */
@@ -10546,7 +10585,7 @@ function custPreviewCustomers(aoa){
 }
 
 /* ---------- شاشة المعاينة (المستحق والعملاء) ---------- */
-function custPreviewRender(kind,ok,rej,skipped){
+function custPreviewRender(kind,ok,rej,skipped,rep){
   var body=document.getElementById('cim-body');
   var ins=ok.filter(function(o){return o.act==='ins';}).length;
   var upd=ok.filter(function(o){return o.act!=='ins';}).length;
@@ -10585,6 +10624,7 @@ function custPreviewRender(kind,ok,rej,skipped){
   }else{
     h+='<div class="msg success" style="margin-top:10px">✅ كل السطور سليمة — مفيش مرفوض.</div>';
   }
+  if(kind==='dues'&&rep)h+='<div class="msg" style="margin-top:8px">فيه '+rep+' سطر متكرر (نفس الوحدة والبند والسنة) — آخر سطر هو اللي هيتسجل.</div>';
   if(!ok.length)h+='<div class="msg error">مفيش أي سطر صالح يتكتب.</div>';
   body.innerHTML=h;
   var apply=document.getElementById('cim-apply');
