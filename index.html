@@ -431,12 +431,8 @@ tr:hover td{background:#ffffff05;}
         </div>
         <div class="hub-tile hub-slate" onclick="showPage('reports')">
           <div class="hub-tile-icon">📑</div>
-          <div class="hub-tile-title">التقارير</div>
-        </div>
-        <div class="hub-tile hub-orange" onclick="showPage('analytics')">
-          <div class="hub-tile-icon">📈</div>
-          <div class="hub-tile-title">التحليلات البيانية</div>
-        </div>
+          <div class="hub-tile-title">التقارير والتحليلات</div>
+</div>
         <div class="hub-tile" style="background:linear-gradient(145deg,#8b5cf6,#5b21b6)" onclick="enterModule('admin')">
           <div class="hub-tile-icon">👥</div>
           <div class="hub-tile-title">الإدارة</div>
@@ -881,7 +877,7 @@ tr:hover td{background:#ffffff05;}
 
     <!-- REPORTS -->
     <div class="page" id="page-reports">
-      <div class="page-header"><div><h2>التقارير المجمّعة</h2><p>تقارير تجمع الدفتر والمخزن والمستخلصات. كل تقرير ليه تصدير Excel</p></div></div>
+      <div class="page-header"><div><h2>التقارير المجمّعة</h2><p>تقارير تجمع الدفتر والمخزن والمستخلصات. كل تقرير ليه تصدير Excel</p></div><div style="display:flex;gap:8px;align-items:center"><button class="btn btn-accent">📑 التقارير</button><button class="btn btn-ghost" onclick="showPage('analytics')">📈 التحليلات البيانية</button></div></div>
       <div class="card" style="margin-bottom:16px;padding:16px"><div id="rf-all"></div></div>
       <div id="rc-all"></div>
       <div id="ro-all"></div>
@@ -907,7 +903,7 @@ tr:hover td{background:#ffffff05;}
 
     <!-- ANALYTICS / CHARTS -->
     <div class="page" id="page-analytics">
-      <div class="page-header"><div><h2>التحليلات البيانية</h2><p>رؤية بصرية لأداء المخزون والصرف</p></div></div>
+      <div class="page-header"><div><h2>التحليلات البيانية</h2><p>رؤية بصرية لأداء المخزون والصرف</p></div><div style="display:flex;gap:8px;align-items:center"><button class="btn btn-ghost" onclick="showPage('reports')">📑 التقارير</button><button class="btn btn-accent">📈 التحليلات البيانية</button></div></div>
       <div class="analytics-grid">
         <div class="card chart-card">
           <div class="card-header"><h3>📈 اتجاه قيمة المخزون عبر الوقت</h3></div>
