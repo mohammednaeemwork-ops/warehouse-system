@@ -1070,17 +1070,35 @@ tr:hover td{background:#ffffff05;}
 
     <div class="page" id="page-cust-report">
       <div class="page-header"><div><h2>تقارير العملاء</h2><p>لكل عميل في كل بند: المدفوع أو المستحق أو الباقي — والإجماليات</p></div>
-        <div style="display:flex;gap:8px;">
-          <input type="text" id="cust-rep-search" placeholder="🔍 فلتر برقم الوحدة أو الاسم..." oninput="loadCustReport()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:220px">
-          <select id="cust-rep-mode" onchange="loadCustReport()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
-            <option value="paid">المدفوع</option>
-            <option value="due">المستحق</option>
-            <option value="remain">الباقي</option>
-          </select>
-          <button class="btn btn-ghost" onclick="exportCustReport()">📤 تصدير Excel</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="btn btn-accent" id="rep-tab-a" onclick="custRepTab('a')">حسب العميل</button>
+          <button class="btn btn-ghost" id="rep-tab-b" onclick="custRepTab('b')">التحصيل والأنواع</button>
+          <span id="rep-ctl-a" style="display:flex;gap:8px">
+            <input type="text" id="cust-rep-search" placeholder="🔍 فلتر برقم الوحدة أو الاسم..." oninput="loadCustReport()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;width:220px">
+            <select id="cust-rep-mode" onchange="loadCustReport()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;">
+              <option value="paid">المدفوع</option>
+              <option value="due">المستحق</option>
+              <option value="remain">الباقي</option>
+            </select>
+            <button class="btn btn-ghost" onclick="exportCustReport()">📤 تصدير Excel</button>
+          </span>
         </div>
       </div>
-      <div class="card"><div id="cust-report-root" style="padding:10px"><div class="loading"><div class="spinner"></div></div></div></div>
+      <div class="card" id="rep-view-1"><div id="cust-report-root" style="padding:10px"><div class="loading"><div class="spinner"></div></div></div></div>
+
+      <div class="card" id="rep-view-2" style="display:none">
+        <div class="card-header"><h3>التحصيل والأنواع</h3>
+          <div class="card-actions" style="flex-wrap:wrap">
+            <select id="rep2-cust" onchange="custPayReport()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none;max-width:230px"><option value="">كل العملاء</option></select>
+            <input type="date" id="rep2-from" onchange="custPayReport()" title="من تاريخ" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
+            <input type="date" id="rep2-to" onchange="custPayReport()" title="إلى تاريخ" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
+            <select id="rep2-type" onchange="custPayReport()" style="padding:6px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none"><option value="">كل الأنواع</option></select>
+            <button class="btn btn-ghost" onclick="custPayReload()">🔄 تحديث</button>
+            <button class="btn btn-ghost" onclick="exportCustPayReport()">📤 تصدير Excel</button>
+          </div>
+        </div>
+        <div id="cust-pay-root" style="padding:10px"><div class="empty"><div class="ico">📊</div><p>افتح التاب ده عشان يحسب</p></div></div>
+      </div>
     </div>
 
     <div class="page" id="page-cust-review">
@@ -11845,6 +11863,204 @@ function custReviewCheck(aoa){
     var bd=document.getElementById('cim-body');
     if(bd)bd.insertAdjacentHTML('afterbegin',top);
   }
+}
+
+
+/* =====================================================================
+   v88 — تقرير التحصيل والأنواع (قراءة فقط، مفيش أي كتابة)
+   ===================================================================== */
+var CUST_PAY_ROWS=null, CUST_PAY_TS=0, CUST_PAY_LIMIT=200;
+var CUST_PAY_STATE_MONEY=false;   /* نفس قاعدة الكارت: الحالة عرض بس */
+function custN(n){ var x=Math.round(+n||0); return x.toLocaleString('en-US'); }
+
+function custRepTab(w){
+  var a=document.getElementById('rep-view-1'), b=document.getElementById('rep-view-2');
+  var ca=document.getElementById('rep-ctl-a');
+  var ta=document.getElementById('rep-tab-a'), tb=document.getElementById('rep-tab-b');
+  if(w==='b'){
+    if(a)a.style.display='none';
+    if(b)b.style.display='';
+    if(ca)ca.style.display='none';
+    if(ta)ta.className='btn btn-ghost';
+    if(tb)tb.className='btn btn-accent';
+    custPayFillCust();
+    custPayReport();
+  }else{
+    if(a)a.style.display='';
+    if(b)b.style.display='none';
+    if(ca)ca.style.display='flex';
+    if(ta)ta.className='btn btn-accent';
+    if(tb)tb.className='btn btn-ghost';
+  }
+}
+function custPayFillCust(){
+  var sel=document.getElementById('rep2-cust'); if(!sel||sel.dataset.done==='1')return;
+  if(!(allCustomers||[]).length)return;
+  var cur=sel.value;
+  sel.innerHTML='<option value="">كل العملاء</option>'
+    +(allCustomers||[]).slice().sort(function(x,y){return String(x.unit_no||'').localeCompare(String(y.unit_no||''),'ar');})
+      .map(function(c){return '<option value="'+c.id+'">'+escHtml(custLabel(c))+'</option>';}).join('');
+  sel.value=cur;
+  sel.dataset.done='1';
+}
+function custPayFillTypes(){
+  var sel=document.getElementById('rep2-type'); if(!sel||sel.dataset.done==='1')return;
+  sel.innerHTML='<option value="">كل الأنواع</option>'+CUST_TYPES.map(function(t){
+    return '<option value="'+escHtml(t)+'">'+escHtml(t)+'</option>';}).join('');
+  sel.dataset.done='1';
+}
+async function custPayLoad(){
+  var data=[],from=0;
+  while(true){
+    var r=await sb.from('customer_entries').select('*').order('id').range(from,from+999);
+    if(r.error){toast('تعذّر تحميل الحركات: '+r.error.message,'error');return null;}
+    var page=r.data||[]; data=data.concat(page);
+    if(page.length<1000)break; from+=1000;
+  }
+  CUST_PAY_ROWS=data; CUST_PAY_TS=Date.now();
+  return data;
+}
+async function custPayReload(){ CUST_PAY_ROWS=null; await custPayReport(); }
+async function custPayReport(){
+  var root=document.getElementById('cust-pay-root'); if(!root)return;
+  if(!(allCustomers||[]).length){ try{ await loadCustomers(); }catch(e){} }
+  await loadCustKinds();
+  custPayFillCust(); custPayFillTypes();
+  if(!CUST_PAY_ROWS||(Date.now()-CUST_PAY_TS)>120000){
+    root.innerHTML='<div class="loading"><div class="spinner"></div></div>';
+    if(!(await custPayLoad()))return;
+  }
+  var all=CUST_PAY_ROWS||[];
+  var cid=(document.getElementById('rep2-cust')||{}).value||'';
+  var dFrom=(document.getElementById('rep2-from')||{}).value||'';
+  var dTo=(document.getElementById('rep2-to')||{}).value||'';
+  var fType=(document.getElementById('rep2-type')||{}).value||'';
+  var rows=all.filter(function(e){
+    if(cid&&String(e.customer_id)!==String(cid))return false;
+    var d=String(e.entry_date||'').slice(0,10);
+    if(dFrom&&d<dFrom)return false;
+    if(dTo&&d>dTo)return false;
+    if(fType&&e.entry_type!==fType)return false;
+    return true;
+  });
+  var byType={},total=0,i,e;
+  for(i=0;i<rows.length;i++){
+    e=rows[i];
+    var t=e.entry_type||'(بدون نوع)';
+    var b=byType[t]||(byType[t]={n:0,sum:0});
+    b.n++; b.sum+=(+e.amount||0); total+=(+e.amount||0);
+  }
+  function box(t){return byType[t]||{n:0,sum:0};}
+  var cash=box('نقدي'), coll=box('شيكات محصله'), unk=box('غير محدد');
+  var agel=rows.filter(function(x){return x.entry_type==='شيكات اجله';});
+  var pend=agel.filter(function(x){return !x.cheque_state;});
+  var rej=agel.filter(function(x){return x.cheque_state==='مرفوض';});
+  var ret=agel.filter(function(x){return x.cheque_state==='اترد للعميل';});
+  var done=agel.filter(function(x){return x.cheque_state==='محصل';});
+  function ssum(a){return a.reduce(function(s,x){return s+(+x.amount||0);},0);}
+  var pendSum=ssum(pend), rejSum=ssum(rej), retSum=ssum(ret), doneSum=ssum(done);
+  var h='<div class="cu-grid" style="margin-bottom:12px">'
+    +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v cu-tot">'+fnum(total)+'</div><div class="l">'+custN(rows.length)+' حركة</div></div>'
+    +'<div class="cu-box"><div class="l">نقدي</div><div class="v">'+fnum(cash.sum)+'</div><div class="l">'+custN(cash.n)+' حركة</div></div>'
+    +'<div class="cu-box"><div class="l">شيكات محصله</div><div class="v">'+fnum(coll.sum)+'</div><div class="l">'+custN(coll.n)+' حركة</div></div>'
+    +'<div class="cu-box"><div class="l">شيكات آجلة لسه محتاجة تحصيل</div><div class="v" style="color:#f59e0b">'+fnum(pendSum)+'</div><div class="l">'+custN(pend.length)+' شيك — منهم '+fnum(doneSum)+' اتعلّم «محصل»</div></div>'
+    +'<div class="cu-box"><div class="l">شيكات مرفوضة</div><div class="v cu-neg">'+fnum(rejSum)+'</div><div class="l">'+custN(rej.length)+' شيك</div></div>'
+    +'<div class="cu-box"><div class="l">اتردت للعميل</div><div class="v" style="color:#f59e0b">'+fnum(retSum)+'</div><div class="l">'+custN(ret.length)+' شيك</div></div>'
+    +'<div class="cu-box"><div class="l">غير محدد</div><div class="v '+(unk.n?'cu-neg':'')+'">'+fnum(unk.sum)+'</div><div class="l">'+custN(unk.n)+' حركة</div></div>'
+    +'</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin-bottom:10px">«إجمالي المدفوع» = مجموع كل الحركات زي كارت العميل بالظبط. الشيكات الآجلة داخلة فيه من الأول، ومكتوب جانبها اللي لسه محتاج تحصيل عشان الفرق يبقى واضح.</div>';
+
+  /* جدول الأنواع */
+  h+='<div class="card-header" style="padding:0 0 8px"><h3 style="font-size:14px">المدفوع لكل نوع</h3></div>';
+  h+='<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>النوع</th><th>عدد الحركات</th><th>الإجمالي</th><th>النسبة</th></tr></thead><tbody>';
+  var tkeys=Object.keys(byType).sort(function(x,y){return byType[y].sum-byType[x].sum;});
+  if(!tkeys.length)h+='<tr><td colspan="4" style="text-align:center;color:var(--text3)">مفيش حركات في الفلتر ده</td></tr>';
+  tkeys.forEach(function(k){
+    var b=byType[k];
+    var pct=total?((b.sum/total)*100):0;
+    h+='<tr><td style="font-weight:600">'+escHtml(k)+(CUST_NEG[k]?' <span style="font-size:11px;color:var(--text3)">(بالسالب)</span>':'')+'</td>'
+      +'<td>'+custN(b.n)+'</td><td class="'+(b.sum<0?'cu-neg':'')+'" style="font-weight:700">'+fnum(b.sum)+'</td>'
+      +'<td style="font-size:12px;color:var(--text2)">'+(isFinite(pct)?pct.toFixed(1):'0')+'%</td></tr>';
+  });
+  h+='<tr style="background:var(--bg3)"><td style="font-weight:900">الإجمالي</td><td style="font-weight:900">'+custN(rows.length)+'</td><td style="font-weight:900">'+fnum(total)+'</td><td></td></tr>';
+  h+='</tbody></table></div>';
+
+  /* شيكات محتاجة متابعة */
+  var follow=agel.filter(function(x){return !x.cheque_state||x.cheque_state==='مرفوض'||x.cheque_state==='اترد للعميل';})
+    .sort(function(x,y){return String(y.entry_date||'').localeCompare(String(x.entry_date||''));});
+  h+='<div class="card-header" style="padding:0 0 8px"><h3 style="font-size:14px">شيكات محتاجة متابعة ('+custN(follow.length)+')</h3></div>';
+  if(!follow.length){
+    h+='<div class="msg success" style="margin-bottom:14px">مفيش شيكات آجلة محتاجة متابعة في الفلتر ده.</div>';
+  }else{
+    h+='<div class="tbl-wrap" style="margin-bottom:14px;max-height:340px;overflow:auto"><table><thead><tr><th>التاريخ</th><th>الوحدة</th><th>العميل</th><th>البند</th><th>المرجع (الشيك)</th><th>الحالة</th><th>المبلغ</th></tr></thead><tbody>';
+    follow.slice(0,300).forEach(function(x){
+      var c=custById(x.customer_id);
+      h+='<tr><td>'+fmtDate(x.entry_date)+'</td><td>'+escHtml((c&&c.unit_no)||'—')+'</td><td style="font-size:12px">'+escHtml((c&&c.name)||'')+'</td>'
+        +'<td>'+escHtml(custKindName(x.kind_id))+'</td><td>'+escHtml(x.reference||'—')+'</td><td>'+custStateBadge(x)+'</td>'
+        +'<td class="'+((+x.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(x.amount)+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+    if(follow.length>300)h+='<div style="font-size:11px;color:var(--text3);margin:-8px 0 14px">معروض أول 300 شيك — الباقي في ملف الإكسل.</div>';
+  }
+
+  /* تفصيل كل الحركات */
+  var det=rows.slice().sort(function(x,y){
+    var a=String(y.entry_date||''),b=String(x.entry_date||'');
+    return a===b?((+y.id)-(+x.id)):a.localeCompare(b);
+  });
+  h+='<div class="card-header" style="padding:0 0 8px"><h3 style="font-size:14px">تفصيل كل الحركات ('+custN(det.length)+')</h3></div>';
+  h+='<div class="tbl-wrap"><table><thead><tr><th>التاريخ</th><th>الوحدة</th><th>العميل</th><th>البند</th><th>النوع</th><th>الحالة</th><th>المبلغ</th><th>مرجع</th><th>ملاحظات</th></tr></thead><tbody>';
+  det.slice(0,CUST_PAY_LIMIT).forEach(function(x){
+    var c=custById(x.customer_id);
+    h+='<tr><td>'+fmtDate(x.entry_date)+'</td><td>'+escHtml((c&&c.unit_no)||'—')+'</td><td style="font-size:12px">'+escHtml((c&&c.name)||'')+'</td>'
+      +'<td>'+escHtml(custKindName(x.kind_id))+'</td><td>'+escHtml(x.entry_type||'')+'</td><td>'+custStateBadge(x)+'</td>'
+      +'<td class="'+((+x.amount)<0?'cu-neg':'')+'" style="font-weight:600">'+fnum(x.amount)+'</td>'
+      +'<td style="font-size:11px">'+escHtml(x.reference||'—')+'</td>'
+      +'<td style="font-size:11px;color:var(--text2)">'+escHtml(x.notes||'')+'</td></tr>';
+  });
+  if(!det.length)h+='<tr><td colspan="9" style="text-align:center;color:var(--text3)">مفيش حركات</td></tr>';
+  h+='</tbody></table></div>';
+  if(det.length>CUST_PAY_LIMIT){
+    h+='<div style="margin-top:10px;text-align:center"><button class="btn btn-ghost" onclick="custPayMore()">عرض '+custN(Math.min(200,det.length-CUST_PAY_LIMIT))+' كمان ('+custN(det.length-CUST_PAY_LIMIT)+' فاضل)</button></div>';
+  }
+  root.innerHTML=h;
+  CUST_PAY_VIEW={rows:rows,byType:byType,total:total,pend:pend,rej:rej,ret:ret,done:done,follow:follow,det:det};
+}
+var CUST_PAY_VIEW=null;
+function custPayMore(){ CUST_PAY_LIMIT+=200; custPayReport(); }
+function custById(id){
+  return (allCustomers||[]).filter(function(c){return String(c.id)===String(id);})[0]||null;
+}
+function exportCustPayReport(){
+  var v=CUST_PAY_VIEW;
+  if(!v){toast('افتح التاب الأول','error');return;}
+  var s1=[['البند','القيمة']];
+  s1.push(['إجمالي المدفوع',v.total]);
+  s1.push(['عدد الحركات',v.rows.length]);
+  Object.keys(v.byType).forEach(function(k){s1.push(['المدفوع - '+k,v.byType[k].sum]);});
+  s1.push(['شيكات آجلة لسه محتاجة تحصيل',v.pend.reduce(function(s,x){return s+(+x.amount||0);},0)]);
+  s1.push(['عدد الشيكات المحتاجة تحصيل',v.pend.length]);
+  s1.push(['شيكات مرفوضة',v.rej.reduce(function(s,x){return s+(+x.amount||0);},0)]);
+  s1.push(['شيكات اتردت للعميل',v.ret.reduce(function(s,x){return s+(+x.amount||0);},0)]);
+  var s2=[['النوع','عدد الحركات','الإجمالي']];
+  Object.keys(v.byType).forEach(function(k){s2.push([k,v.byType[k].n,v.byType[k].sum]);});
+  var s3=[['التاريخ','الوحدة','العميل','البند','المرجع','الحالة','المبلغ']];
+  v.follow.forEach(function(x){
+    var c=custById(x.customer_id);
+    s3.push([String(x.entry_date||'').slice(0,10),(c&&c.unit_no)||'',(c&&c.name)||'',custKindName(x.kind_id),x.reference||'',x.cheque_state||'لسه',(+x.amount)||0]);
+  });
+  var s4=[['التاريخ','الوحدة','العميل','البند','النوع','الحالة','المبلغ','مرجع','ملاحظات']];
+  v.det.forEach(function(x){
+    var c=custById(x.customer_id);
+    s4.push([String(x.entry_date||'').slice(0,10),(c&&c.unit_no)||'',(c&&c.name)||'',custKindName(x.kind_id),x.entry_type||'',x.cheque_state||'',(+x.amount)||0,x.reference||'',x.notes||'']);
+  });
+  xlsxPretty('تقرير-التحصيل.xlsx',[
+    {name:'المجاميع',headers:s1[0],rows:s1.slice(1)},
+    {name:'حسب النوع',headers:s2[0],rows:s2.slice(1)},
+    {name:'شيكات متابعة',headers:s3[0],rows:s3.slice(1)},
+    {name:'كل الحركات',headers:s4[0],rows:s4.slice(1)}
+  ]);
+  toast('التقرير نزل ✅','success');
 }
 
 </script>
