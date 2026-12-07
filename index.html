@@ -1066,49 +1066,6 @@ tr:hover td{background:#ffffff05;}
       </div>
     </div>
 
-    <div class="page" id="page-cust-import">
-      <div class="page-header"><div><h2>استيراد حركات</h2><p>نزّل القالب، املا الحركات لأي وحدات، ارفعه — وهتشوف معاينة قبل أي كتابة.</p></div>
-        <div style="display:flex;gap:8px;">
-          <button class="btn btn-ghost" onclick="custEntriesTemplate('bulk')">⬇️ شيت كل الحركات (كل العملاء)</button>
-          <button class="btn btn-ghost" onclick="custEntriesTemplate('empty')">⬇️ قالب فاضي</button>
-          <button class="btn btn-accent" onclick="document.getElementById('cust-bulk-file').click()">⬆️ ارفع الشيت</button>
-          <input type="file" id="cust-bulk-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'entries','bulk')">
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-header"><h3>أعمدة الشيت</h3></div>
-        <div style="padding:14px;font-size:13px;line-height:2;color:var(--text2)">
-          <div>1) رقم الوحدة — لازم يكون موجود في شاشة العملاء.</div>
-          <div>2) اسم العميل — للعلم بس، بيتجاهل عند الرفع.</div>
-          <div>3) رقم الحركة — سطر جديد يسيبه فاضي، وتعديل حركة موجودة بيكتب رقمها (بيظهر في الشيت اللي بيتنزّل من حساب العميل).</div>
-          <div>4) البند — من القايمة المنسدلة.</div>
-          <div>5) نوع السداد — من القايمة، والمردودات بالسالب.</div>
-          <div>6) التاريخ — تاريخ إكسل عادي أو 2024-05-12. فاضي = تاريخ النهاردة.</div>
-          <div>7) المبلغ — رقم. السالب للمردودات.</div>
-          <div>8) ملاحظات — اختياري.</div>
-          <div style="margin-top:10px;color:var(--text3);font-size:12px">مفيش أي حاجة بتتكتب قبل ما تدوس «طبّق»، والسطور المرفوضة بتظهر بسبابها وبتنزّل في ملف لوحدها.</div>
-        </div>
-      </div>
-      <div class="card">
-        <div class="card-header"><h3>شيت المستحق (المستحق لكل عميل في كل بند)</h3>
-          <div class="card-actions">
-            <button class="btn btn-ghost" onclick="custDuesSheet('bulk')">⬇️ نزّل شيت المستحق</button>
-            <button class="btn btn-accent" onclick="document.getElementById('cust-dues-bulk-file').click()">⬆️ ارفع الشيت</button>
-            <input type="file" id="cust-dues-bulk-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'dues','bulk')">
-          </div>
-        </div>
-        <div style="padding:14px;font-size:13px;line-height:2;color:var(--text2)">
-          <div>1) رقم الوحدة — لازم يكون موجود في شاشة العملاء.</div>
-          <div>2) اسم العميل — للعلم، وبيستعمله لو رقم الوحدة لسه مش موجود (بيعمل عميل جديد).</div>
-          <div>3) البند — من القايمة المنسدلة (السبعة بنود).</div>
-          <div>4) السنة — اختياري. 4 أرقام أو فاضي. تفصيلة للعرض بس، مش بتدخل في الحساب.</div>
-          <div>5) المستحق — رقم. الخانة الفاضية معناها «مفيش مستحق» والسطر بيتخطى.</div>
-          <div>6) ملاحظات — اختياري.</div>
-          <div style="margin-top:10px;color:var(--text3);font-size:12px">الشيت بينزل مليان كل العملاء × السبعة بنود وبالمستحق الحالي — تعدّل المبالغ بس وترفعه. مفيش أي حاجة بتتكتب قبل «طبّق».</div>
-        </div>
-      </div>
-    </div>
-
     <div class="page" id="page-cust-report">
       <div class="page-header"><div><h2>تقارير العملاء</h2><p>لكل عميل في كل بند: المدفوع أو المستحق أو الباقي — والإجماليات</p></div>
         <div style="display:flex;gap:8px;">
@@ -1884,7 +1841,6 @@ const NAV_STRUCTURE=[
   {type:'module', key:'customers-module', icon:'👥', label:'العملاء', children:[
     {page:'customers', icon:'👥', label:'العملاء'},
     {page:'cust-account', icon:'🧾', label:'حساب العميل'},
-    {page:'cust-import', icon:'📥', label:'استيراد حركات'},
     {page:'cust-report', icon:'📊', label:'تقارير العملاء'},
     {page:'cust-review', icon:'⚠️', label:'مراجعة السطور'},
   ]},
@@ -7706,7 +7662,7 @@ function showPage(name){
   if(name==='cust-account'){ if(!allCustomers.length) loadCustomers().then(renderCustAccount); else renderCustAccount(); }
   if(name==='cust-report'){ if(!allCustomers.length) loadCustomers().then(loadCustReport); else loadCustReport(); }
   if(name==='cust-review') loadCustReview();
-  if(name==='cust-import'){ if(!allCustomers.length) loadCustomers(); }
+  if(name==='cust-import'){ showPage('cust-account'); return; }
   if(name==='inventory'){ if(!_fresh('inv',30000)) loadInventory(); }
   if(name==='analytics') loadAnalytics();
   if(name==='coa'||(name==='coa-statement'&&!allCOA.length)) loadCOA();
@@ -10063,7 +10019,7 @@ function custPreviewEntries(aoa,mode){
     var cust=mode==='cust'?(allCustomers||[]).filter(function(x){return x.id===custViewId;})[0]:custFindCustomer(unit);
     if(mode==='cust'){
       if(!cust)why='اختار العميل الأول';
-      else if(unit&&custNorm(unit)!==custNorm(cust.unit_no))why='السطر لوحدة تانية — ارفعه من شاشة استيراد الحركات';
+      else if(unit&&custNorm(unit)!==custNorm(cust.unit_no))why='السطر لوحدة تانية — افتح كارت الوحدة الصح وارفع منه';
     }else{
       if(!unit)why='رقم الوحدة فاضي';
       else if(cust===null)why='رقم الوحدة مش موجود';
