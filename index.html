@@ -9255,6 +9255,7 @@ const _stamp={}; function _fresh(k,ms){ return _stamp[k]&&(Date.now()-_stamp[k]<
 /* ===== v67: المساعد الذكي - شاشة المحادثة ===== */
 var AI_TEXT={notReady:'الخدمة مش جاهزة لسه، جرب بعد شوية',notSignedIn:'لازم تسجل دخول الأول',noData:'مش لاقي بيانات كفاية للسؤال ده',busy:'الخدمة مشغولة، جرب بعد دقيقة'};
 var aiSending=false;
+var aiHist=[];   // آخر رسايل المحادثة (بتتبعت مع السؤال عشان المساعد يفتكر)
 function aiPanelEl(){return document.getElementById('ai-panel');}
 var aiState='closed';
 var AI_IC={max:'<svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 5V2h3"/><path d="M12 9v3H9"/></svg>',restore:'<svg viewBox="0 0 14 14" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 2v3H2"/><path d="M9 12V9h3"/></svg>'};
@@ -9333,9 +9334,13 @@ async function aiSend(){
   inp.value='';
   aiSetBusy(true);
   var wait=aiBubble('bot','...');
+  var hist=[],i2,m2;
+  for(i2=0;i2<aiHist.length;i2++){m2=aiHist[i2];if(!m2||!m2.content)continue;hist.push({role:m2.role,content:String(m2.content).slice(0,400)});}
+  hist=hist.slice(-6);
+  aiHist.push({role:'user',content:q});if(aiHist.length>8)aiHist=aiHist.slice(-8);
   var res=null,failed=false;
   try{
-    var r=await sb.functions.invoke('ai-chat',{body:{question:q}});
+    var r=await sb.functions.invoke('ai-chat',{body:{question:q,history:hist}});
     if(r&&r.error)failed=true;else res=(r?r.data:null);
   }catch(err){failed=true;}
   if(wait&&wait.parentNode)wait.parentNode.removeChild(wait);
@@ -9349,6 +9354,7 @@ async function aiSend(){
   var ans=(res.answer===null||res.answer===undefined)?'':String(res.answer);
   if(!ans.trim()){aiBubble('err',AI_TEXT.noData);return;}
   aiBubble('bot',ans);
+  aiHist.push({role:'assistant',content:ans});if(aiHist.length>8)aiHist=aiHist.slice(-8);
   aiSources(res.sources);
   aiTableButton(res.table);
 }
