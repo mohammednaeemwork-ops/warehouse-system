@@ -1026,6 +1026,7 @@ tr:hover td{background:#ffffff05;}
       <div class="page-header"><div><h2>العملاء</h2><p>كل وحدة باسم صاحبها. الكود بيتولد تلقائي والحساب بيتربط بالشجرة بعدين.</p></div>
         <div style="display:flex;gap:8px;">
           <button class="btn btn-accent" onclick="openCustomerModal()">➕ عميل جديد</button>
+          <button class="btn btn-ghost" onclick="custRatesModal()">💧 أسعار المستحقات</button>
           <button class="btn btn-ghost" onclick="custFullSheet()">⬇️ نزّل شيت العملاء والمستحقات</button>
           <button class="btn btn-ghost" onclick="document.getElementById('cust-list-file').click()">⬆️ ارفع شيت العملاء والمستحقات</button>
           <input type="file" id="cust-list-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFile(event,'full','bulk')">
@@ -1404,6 +1405,18 @@ tr:hover td{background:#ffffff05;}
       <button class="btn btn-ghost" onclick="closeModal('cust-import-modal')">إلغاء</button>
       <button class="btn btn-ghost" id="cim-dl" onclick="custDownloadRejected()" style="display:none">⬇️ نزّل المرفوض</button>
       <button class="btn btn-success" id="cim-apply" onclick="custApplyImport()">✅ طبّق</button>
+    </div>
+  </div>
+</div>
+
+<!-- v80: أسعار المستحقات — معاينة قبل الكتابة -->
+<div class="modal-overlay" id="cust-rates-modal">
+  <div class="modal" style="width:min(900px,96vw)">
+    <div class="modal-header"><h3>أسعار المستحقات — معاينة قبل الكتابة</h3><button class="modal-close" onclick="closeModal('cust-rates-modal')">✕</button></div>
+    <div class="modal-body" id="crm-body"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('cust-rates-modal')">إغلاق</button>
+      <button class="btn btn-success" id="crm-apply" onclick="custRatesApply()">✅ طبّق</button>
     </div>
   </div>
 </div>
@@ -9581,6 +9594,17 @@ var CUST_NEG={'رد شيكات':1,'رد نقدي':1,'مردودات نقدي':1,
 function custLabel(c){return (c.unit_no||'')+' — '+(c.name||'');}
 function custProjName(pid){var p=(allProjects||[]).filter(function(x){return String(x.id)===String(pid);})[0];return p?p.name:'—';}
 function custKindName(id){var k=(allCustKinds||[]).filter(function(x){return String(x.id)===String(id);})[0];return k?k.name:'—';}
+/* v80: بند «عربون حجز الوحدة» مخفي من قايمة المستحقات اللي بيتضاف منها بس.
+   مفيش أي حذف ولا علم جديد في الداتابيز — الحركات والمستحقات القديمة زي ما هي. */
+var CUST_HIDDEN_KINDS=['عربون حجز الوحدة'];
+function custKindHidden(k){return CUST_HIDDEN_KINDS.indexOf(String((k&&k.name)||''))>=0;}
+function custAddKinds(){return (allCustKinds||[]).filter(function(k){return !custKindHidden(k);});}
+function custActiveKinds(){return custAddKinds();}
+function custKindShown(k,byKind,daggKinds){
+  if(!k)return false;
+  if(!custKindHidden(k))return true;
+  return !!((byKind&&byKind[k.id])||0) || !!((daggKinds&&daggKinds[k.id]!=null));
+}
 function custAggBuild(){
   custAgg={};
   (custEntriesAll||[]).forEach(function(e){
@@ -9722,12 +9746,15 @@ async function renderCustAccount(){
     +'<div class="cu-box"><div class="l">اسم العميل</div><div class="v" style="font-size:13px">'+escHtml(c.name||'')+'</div></div>'
     +'<div class="cu-box"><div class="l">المشروع</div><div class="v" style="font-size:13px">'+escHtml(custProjName(c.project_id))+'</div></div>'
     +'<div class="cu-box"><div class="l">سعر الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_price!=null?fnum(c.unit_price):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">نوع الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_type?escHtml(c.unit_type):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">الدور</div><div class="v" style="font-size:13px">'+(c.floor?escHtml(c.floor):'—')+'</div></div>'
     +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v '+(tot<0?'cu-neg':'cu-tot')+'">'+fnum(tot)+'</div></div>'
     +(c.unit_price!=null?'<div class="cu-box"><div class="l">الباقي من سعر الوحدة</div><div class="v" style="font-size:13px">'+fnum((+c.unit_price||0)-tot)+'</div></div>':'')
     +'</div>';
   if(c.is_unassigned) h+='<div class="cu-rev">العميل ده مخصص للسطور اللي ملهاش رقم وحدة في الشيت — راجعها من شاشة "مراجعة السطور".</div>';
   h+='<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>البند</th><th>عدد الحركات</th><th>المدفوع</th></tr></thead><tbody>';
   (allCustKinds||[]).forEach(function(k){
+    if(!custKindShown(k,byKind,(typeof dagg!=='undefined'&&dagg)?dagg.kinds:null))return;
     var s=byKind[k.id]||0;
     h+='<tr><td style="font-weight:600">'+escHtml(k.name)+'</td><td>'+rows.filter(function(e){return String(e.kind_id)===String(k.id);}).length+'</td><td class="'+(s<0?'cu-neg':'')+'" style="font-weight:700">'+fnum(s)+'</td></tr>';
   });
@@ -10249,6 +10276,8 @@ async function renderCustAccount(){
     +'<div class="cu-box"><div class="l">اسم العميل</div><div class="v" style="font-size:13px">'+escHtml(c.name||'')+'</div></div>'
     +'<div class="cu-box"><div class="l">المشروع</div><div class="v" style="font-size:13px">'+escHtml(custProjName(c.project_id))+'</div></div>'
     +'<div class="cu-box"><div class="l">سعر الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_price!=null?fnum(c.unit_price):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">نوع الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_type?escHtml(c.unit_type):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">الدور</div><div class="v" style="font-size:13px">'+(c.floor?escHtml(c.floor):'—')+'</div></div>'
     +'<div class="cu-box"><div class="l">إجمالي المستحق</div><div class="v '+(dueAny?'cu-tot':'')+'">'+(dueAny?fnum(dueTot):'—')+'</div></div>'
     +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v '+(tot<0?'cu-neg':'')+'">'+fnum(tot)+'</div></div>'
     +'<div class="cu-box"><div class="l">الباقي</div><div class="v" style="'+(dueAny&&(dueTot-tot)<0?'color:#ef4444':'')+'">'+(dueAny?fnum(dueTot-tot):'—')+'</div></div>'
@@ -10257,6 +10286,7 @@ async function renderCustAccount(){
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">المستحق لكل بند — «—» معناها مفيش مستحق متسجل. اضغط ✏️ تكتب أو تعدّل مستحق البند.</div>';
   h+='<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>البند</th><th>المستحق</th><th>المدفوع</th><th>الباقي</th><th>عدد الحركات</th><th></th></tr></thead><tbody>';
   (allCustKinds||[]).forEach(function(k){
+    if(!custKindShown(k,byKind,(typeof dagg!=='undefined'&&dagg)?dagg.kinds:null))return;
     var s=byKind[k.id]||0;
     var dv=dagg.kinds[k.id]; var due=(dv==null?null:dv); var rem=(due==null?null:due-s);
     h+='<tr><td style="font-weight:600">'+escHtml(k.name)+'</td>'
@@ -10407,7 +10437,7 @@ async function custEditDue(cid,kid){
 /* ---------- تنزيل شيت المستحق ---------- */
 async function custDuesSheet(mode){
   await loadCustKinds(); await loadCustDues();
-  var kinds=(allCustKinds||[]).map(function(k){return k.name;});
+  var kinds=custAddKinds().map(function(k){return k.name;});
   var custs=(allCustomers||[]).slice();
   if(mode==='cust'){
     custs=custs.filter(function(x){return x.id===custViewId;});
@@ -10415,7 +10445,7 @@ async function custDuesSheet(mode){
   }
   var rows=[];
   custs.forEach(function(c){
-    (allCustKinds||[]).forEach(function(k){
+    custAddKinds().forEach(function(k){
       var cur=custDueOf(c.id,k.id);
       rows.push([c.unit_no||'',c.name||'',k.name,'',cur!=null?cur:'','']);
     });
@@ -10458,7 +10488,8 @@ function custPreviewDues(aoa){
   var found=custDuesCols(aoa);
   if(!found){toast('الشيت مش زي القالب — لازم يكون فيه أعمدة: رقم الوحدة، البند، المستحق','error');return;}
   var cols=found.cols;
-  var knorm={}; (allCustKinds||[]).forEach(function(k){knorm[custNorm(k.name)]=k.name;});
+  var knorm={},kall={}; custAddKinds().forEach(function(k){knorm[custNorm(k.name)]=k.name;});
+  (allCustKinds||[]).forEach(function(k){kall[custNorm(k.name)]=k.name;});
   var ok=[],rej=[],seen={},skipped=0;
   var rep=0;
   for(var r=found.hi+1;r<aoa.length;r++){
@@ -10473,7 +10504,7 @@ function custPreviewDues(aoa){
     var amt=custCellNum(amtRaw);
     if(amt===''){skipped++;continue;}
     var why='', kind=knorm[custNorm(kindRaw)]||'', year='';
-    if(!kind)why='البند غير معروف — استخدم واحد من قايمة البنود';
+    if(!kind){var kk=kall[custNorm(kindRaw)];why=kk?('بند «'+kk+'» بقى مش من قايمة المستحقات — مينفعش يتضاف عليه مستحق جديد. المستحقات والحركات القديمة بتاعته زي ما هي.'):'البند غير معروف — استخدم واحد من قايمة البنود';}
     else if(typeof amt!=='number')why='المستحق لازم يكون رقم';
     else if(amt<0)why='المستحق مينفعش يكون سالب';
     if(!why&&yearRaw!==''){var y=String(custCellNum(yearRaw)); if(!/^\d{4}$/.test(y))why='السنة لازم تكون 4 أرقام أو فاضية'; else year=y;}
@@ -10786,6 +10817,8 @@ async function renderCustAccount(){
     +'<div class="cu-box"><div class="l">اسم العميل</div><div class="v" style="font-size:13px">'+escHtml(c.name||'')+'</div></div>'
     +'<div class="cu-box"><div class="l">المشروع</div><div class="v" style="font-size:13px">'+escHtml(custProjName(c.project_id))+'</div></div>'
     +'<div class="cu-box"><div class="l">سعر الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_price!=null?fnum(c.unit_price):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">نوع الوحدة</div><div class="v" style="font-size:13px">'+(c.unit_type?escHtml(c.unit_type):'—')+'</div></div>'
+    +'<div class="cu-box"><div class="l">الدور</div><div class="v" style="font-size:13px">'+(c.floor?escHtml(c.floor):'—')+'</div></div>'
     +'<div class="cu-box"><div class="l">إجمالي المستحق</div><div class="v '+(dueAny?'cu-tot':'')+'">'+(dueAny?fnum(dueTot):'—')+'</div></div>'
     +'<div class="cu-box"><div class="l">إجمالي المدفوع</div><div class="v '+(tot<0?'cu-neg':'')+'">'+fnum(tot)+'</div></div>'
     +'<div class="cu-box"><div class="l">الباقي</div><div class="v" style="'+(dueAny&&(dueTot-tot)<0?'color:#ef4444':'')+'">'+(dueAny?fnum(dueTot-tot):'—')+'</div></div>'
@@ -10796,6 +10829,7 @@ async function renderCustAccount(){
   h+='<div style="font-size:12px;color:var(--text3);margin-bottom:6px">المستحق لكل بند — «—» معناها مفيش مستحق متسجل. اضغط ✏️ تكتب أو تعدّل مستحق البند.</div>';
   h+='<div class="tbl-wrap" style="margin-bottom:14px"><table><thead><tr><th>البند</th><th>المستحق</th><th>المدفوع</th><th>الباقي</th><th>عدد الحركات</th><th></th></tr></thead><tbody>';
   (allCustKinds||[]).forEach(function(k){
+    if(!custKindShown(k,byKind,(typeof dagg!=='undefined'&&dagg)?dagg.kinds:null))return;
     var s=byKind[k.id]||0;
     var dv=dagg.kinds[k.id]; var due=(dv==null?null:dv); var rem=(due==null?null:due-s);
     h+='<tr><td style="font-weight:600">'+escHtml(k.name)+'</td>'
@@ -10861,6 +10895,7 @@ async function custStatement(){
 
   var items='';
   (allCustKinds||[]).forEach(function(k){
+    if(!custKindShown(k,byKind,dagg.kinds))return;
     var paid=byKind[k.id]||0;
     var dv=dagg.kinds[k.id], due=(dv==null?null:dv);
     var rr=(due==null?null:due-paid);
@@ -10925,9 +10960,9 @@ async function custStatement(){
    v76 — شيت حركات لكل العملاء + شيت واحد للعميل بكل المستحقات + فلتر التقارير
    ===================================================================== */
 var CUST_FULL_HDR=['رقم الوحدة','اسم العميل','المشروع','التليفون','سعر الوحدة (= قيمة الوحدة)',
-  'عربون حجز الوحدة','قيمة الصيانة','قيمة التعديلات','قيمة مقايسة الكهرباء','قيمة مقايسة الدش',
+  'قيمة الصيانة','قيمة التعديلات','قيمة مقايسة الكهرباء','قيمة مقايسة الدش',
   'قيمة المساهمة في عداد الكهرباء','قيمة مقايسة المياه','ملاحظات'];
-var CUST_FULL_KINDS=['عربون حجز الوحدة','قيمة الصيانة','قيمة التعديلات','قيمة مقايسة الكهرباء','قيمة مقايسة الدش','قيمة المساهمة في عداد الكهرباء','قيمة مقايسة المياه'];
+var CUST_FULL_KINDS=['قيمة الصيانة','قيمة التعديلات','قيمة مقايسة الكهرباء','قيمة مقايسة الدش','قيمة المساهمة في عداد الكهرباء','قيمة مقايسة المياه'];
 
 /* ---------- 1) شيت الحركات لكل العملاء ---------- */
 async function custEntriesTemplate(mode){
@@ -10994,6 +11029,111 @@ async function custFullSheet(){
   toast('الشيت نزل ✅ — املا اللي محتاجه وسيب الباقي فاضي','success');
 }
 
+/* =====================================================================
+   v80 — أسعار المستحقات: بند × نوع الوحدة × الدور + معاينة قبل أي كتابة
+   ===================================================================== */
+var custRatesRows=[],custRatesPrev=null,custRatesBusy=false;
+
+async function custLoadRates(){
+  var r=await sb.from('customer_dues_rates').select('*').order('kind_id');
+  if(r.error){toast('تعذّر تحميل الأسعار: '+r.error.message,'error');return null;}
+  custRatesRows=r.data||[]; return custRatesRows;
+}
+function custRateFind(kindId,type,floor){
+  var best=null;
+  (custRatesRows||[]).forEach(function(x){
+    if(!x.active)return;
+    if(String(x.kind_id)!==String(kindId))return;
+    if(x.unit_type!==type)return;
+    if(x.floor&&x.floor!==(floor||''))return;
+    if(!best||(best.floor===''&&x.floor!==''))best=x;
+  });
+  return best;
+}
+function custRatesModal(){
+  custRatesPrev=null;
+  openModal('cust-rates-modal');
+  var b=document.getElementById('crm-body');
+  b.innerHTML='<div class="empty"><div class="ico">⏳</div><p>بحسب المستحقات...</p></div>';
+  var btn=document.getElementById('crm-apply'); btn.disabled=true; btn.textContent='...';
+  custRatesPreview();
+}
+async function custRatesPreview(){
+  await loadCustKinds(); await custLoadRates();
+  var b=document.getElementById('crm-body'); if(!b)return;
+  var r=await sb.rpc('cust_apply_rates',{p_dry:true});
+  if(r.error){b.innerHTML='<div class="cu-rev">تعذّر حساب المعاينة: '+escHtml(r.error.message)+'</div>';return;}
+  var d=r.data||{}; custRatesPrev=d;
+  var fl={'':'كل الأدوار','ارضي':'أرضي','اول':'أول','تاني':'تاني','تالت':'تالت'};
+  var h='';
+  h+='<div class="cu-rev">دي <b>معاينة بس</b> — مفيش أي حاجة اتكتبت. لما تدوس «طبّق» بيتضاف المستحق الناقص بس. أي مستحق متسجل قبل كده مش بيتعدّل ومش بيتمسح، حتى لو سعره مختلف عن الجدول.</div>';
+  h+='<div class="cu-grid">';
+  h+='<div class="cu-box"><div class="l">وحدات نوعها معروف</div><div class="v">'+fnum(d.units_typed)+'</div></div>';
+  h+='<div class="cu-box"><div class="l">وحدات من غير نوع</div><div class="v'+(d.units_untyped?' cu-neg':'')+'">'+fnum(d.units_untyped)+'</div></div>';
+  h+='<div class="cu-box"><div class="l">أسعار مسجلة</div><div class="v">'+fnum(d.rates)+'</div></div>';
+  h+='<div class="cu-box"><div class="l">مستحق هيتضاف</div><div class="v cu-tot">'+fnum(d.would_insert)+'</div></div>';
+  h+='<div class="cu-box"><div class="l">قيمته</div><div class="v" style="font-size:13px">'+fnum(d.would_sum)+'</div></div>';
+  h+='<div class="cu-box"><div class="l">موجود بنفس السعر</div><div class="v">'+fnum(d.same)+'</div></div>';
+  h+='<div class="cu-box"><div class="l">موجود بسعر مختلف (مش هيتغير)</div><div class="v" style="font-size:13px">'+fnum(d.kept_diff)+'</div></div>';
+  h+='<div class="cu-box"><div class="l">مفيش له سعر</div><div class="v'+(d.no_rate?' cu-neg':'')+'">'+fnum(d.no_rate)+'</div></div>';
+  h+='</div>';
+
+  var chip=function(t,n){return '<span style="display:inline-block;padding:3px 8px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);margin:2px 4px 2px 0">'+escHtml(t)+': <b>'+fnum(n)+'</b></span>';};
+  var tp=(d.types||[]).map(function(x){return chip(x.type,x.n);}).join('');
+  var flr=(d.floors||[]).map(function(x){return chip(x.f,x.n);}).join('');
+  if(tp||flr)h+='<div style="font-size:12px;color:var(--text3);margin:10px 0 4px">توزيع الوحدات</div><div style="margin-bottom:8px">'+tp+(flr?'<div style="margin-top:4px;font-size:12px;color:var(--text3)">شاليه حسب الدور:</div>'+flr:'')+'</div>';
+  h+='<div style="font-size:12px;color:var(--text3);margin:12px 0 6px">الأسعار المحفوظة (اللي بتتطبق)</div>';
+  h+='<div class="tbl-wrap" style="margin-bottom:12px"><table><thead><tr><th>البند</th><th>نوع الوحدة</th><th>الدور</th><th>السعر</th></tr></thead><tbody>';
+  var anyRate=false;
+  custActiveKinds().forEach(function(k){
+    (custRatesRows||[]).filter(function(x){return String(x.kind_id)===String(k.id)&&x.active;}).forEach(function(x){
+      anyRate=true;
+      h+='<tr><td>'+escHtml(k.name)+'</td><td>'+escHtml(x.unit_type)+'</td><td>'+escHtml(fl[x.floor]!=null?fl[x.floor]:x.floor)+'</td><td style="font-weight:700">'+fnum(x.amount)+'</td></tr>';
+    });
+  });
+  if(!anyRate)h+='<tr><td colspan="4" style="text-align:center;color:var(--text3)">مفيش أسعار لسه — شغّل ملف step-cust-8 الأول</td></tr>';
+  h+='</tbody></table></div>';
+
+  if((d.kept_diff_sample||[]).length){
+    h+='<div style="font-size:12px;color:var(--text3);margin:12px 0 6px">أمثلة لمستحقات قديمة بسعر مختلف — هتفضل بسعرها القديم (أول 10)</div>';
+    h+='<div class="tbl-wrap" style="margin-bottom:12px"><table><thead><tr><th>الوحدة</th><th>البند</th><th>المتسجل</th><th>سعر الجدول</th></tr></thead><tbody>';
+    (d.kept_diff_sample||[]).forEach(function(x){
+      h+='<tr><td>'+escHtml(x.unit)+'</td><td>'+escHtml(x.kind)+'</td><td style="font-weight:700">'+fnum(x.old)+'</td><td style="color:var(--text3)">'+fnum(x.rate)+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  if((d.no_rate_sample||[]).length){
+    h+='<div style="font-size:12px;color:var(--text3);margin:12px 0 6px">وحدات مفيش لها سعر في بند (مش هيتضاف لها حاجة)</div>';
+    h+='<div class="tbl-wrap" style="margin-bottom:12px"><table><thead><tr><th>الوحدة</th><th>النوع</th><th>الدور</th><th>البند</th></tr></thead><tbody>';
+    (d.no_rate_sample||[]).forEach(function(x){
+      h+='<tr><td>'+escHtml(x.unit)+'</td><td>'+escHtml(x.type)+'</td><td>'+escHtml(fl[x.floor]!=null?fl[x.floor]:x.floor)+'</td><td>'+escHtml(x.kind)+'</td></tr>';
+    });
+    h+='</tbody></table></div>';
+  }
+  h+='<div class="cu-rev" style="margin-top:10px">بند «عربون حجز الوحدة» بقى مش من قايمة المستحقات اللي بتتضاف: مش بيظهر في شيت المستحق ولا في اختيار البند، ومفيش له سعر في الجدول فمش هيتضاف عليه مستحق جديد. اللي اتسجل عليه قبل كده (حركات أو مستحقات) فضل زي ما هو في القاعدة، وبيظهر في كارت العميل وفي كشف الحساب باسمه، وبيتحسب في المدفوع والإجمالي عادي.</div>';
+  b.innerHTML=h;
+  var btn=document.getElementById('crm-apply');
+  btn.disabled=!(d.would_insert>0);
+  btn.textContent = (d.would_insert>0) ? ('✅ طبّق '+fnum(d.would_insert)+' مستحق') : '✅ مفيش جديد يتضاف';
+}
+async function custRatesApply(){
+  if(custRatesBusy)return;
+  if(!custRatesPrev||!(custRatesPrev.would_insert>0)){toast('مفيش مستحق جديد يتضاف','error');return;}
+  if(!needPerm('customers','edit'))return;
+  var btn=document.getElementById('crm-apply');
+  custRatesBusy=true; btn.disabled=true; btn.textContent='بيحفظ...';
+  var r=await sb.rpc('cust_apply_rates',{p_dry:false});
+  custRatesBusy=false;
+  if(r.error){btn.disabled=false;btn.textContent='✅ طبّق';toast('تعذّر التطبيق: '+r.error.message,'error');return;}
+  var d=r.data||{};
+  toast('اتضاف '+fnum(d.inserted)+' مستحق. اللي كان متسجل قبل كده زي ما هو.','success');
+  await loadCustDues();
+  try{await loadCustAgg();}catch(e){}
+  custRatesPreview();
+  try{renderCustomersTable();}catch(e){}
+}
+
+
 function custFullCols(aoa){
   var kn={}; CUST_FULL_KINDS.forEach(function(n){kn[custNorm(n)]=n;});
   for(var i=0;i<Math.min(aoa.length,6);i++){
@@ -11007,6 +11147,7 @@ function custFullCols(aoa){
       if(m.proj==null&&t.indexOf('المشروع')>=0){m.proj=j;return;}
       if(m.phone==null&&(t.indexOf('التليفون')>=0||t.indexOf('الموبايل')>=0)){m.phone=j;return;}
       if(m.notes==null&&t.indexOf('ملاحظات')>=0){m.notes=j;return;}
+      if(m.hidden==null&&t.indexOf('عربون')>=0){m.hidden=j;return;}
     });
     if(m.unit!=null&&m.name!=null&&m.price!=null)return {cols:m,hi:i};
   }
@@ -11032,8 +11173,10 @@ function custPreviewFull(aoa){
       dues[n]=v; anyDue=true;
     });
     if(allEmpty){skipped++;continue;}
+    var arbFilled=(cols.hidden!=null&&row[cols.hidden]!==''&&row[cols.hidden]!=null);
     var why='';
-    if(!unit)why='من غير رقم وحدة';
+    if(arbFilled)why='عمود «عربون حجز الوحدة» بقى مش من قايمة المستحقات — سيب خانته فاضية (القديم زي ما هو)';
+    else if(!unit)why='من غير رقم وحدة';
     var price='';
     if(!why&&priceRaw!==''&&priceRaw!=null){
       var p=custCellNum(priceRaw);
