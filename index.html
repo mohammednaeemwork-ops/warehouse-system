@@ -1053,6 +1053,7 @@ tr:hover td{background:#ffffff05;}
         <div class="card-header"><h3>رفع حركات بأرقام الوحدات</h3>
           <div class="card-actions">
             <button class="btn btn-ghost" onclick="custUnitsTemplate()">⬇️ نزّل شيت الحركات بالوحدات</button>
+            <button class="btn btn-ghost" onclick="custUnknownSheet()" title="بينزّل الحركات اللي نوع سدادها «غير محدد» جاهزة للتعديل">⬇️ نزّل السطور اللي فيها «غير محدد»</button>
             <button class="btn btn-accent" onclick="document.getElementById('cu-file').click()">⬆️ ارفع الشيت</button>
             <input type="file" id="cu-file" accept=".xlsx,.xls" style="display:none" onchange="custReadFileU(event)">
           </div>
@@ -1525,7 +1526,7 @@ function applyCompanyLogo(){
 document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // رقم الإصدار الظاهر في القايمة الجانبية
-const APP_VERSION='2026.12.07.92'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
+const APP_VERSION='2026.12.08.93'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -11469,7 +11470,7 @@ function custPreviewRenderFull(ok,rej,skipped){
 /* =====================================================================
    v85 — رفع حركات بأرقام الوحدات: ملف واحد فيه سطور لوحدات مختلفة
    ===================================================================== */
-var CUST_U_HDR=['الوحدة','اسم العميل','البند','نوع السداد','التاريخ','المدفوع','ملاحظات'];
+var CUST_U_HDR=['الوحدة','اسم العميل','البند','نوع السداد','التاريخ','المدفوع','ملاحظات','رقم الحركة'];
 var CUST_U_TPLROWS=6000;    /* عدد السطور الجاهزة اللي عليها القوايم والمعادلة في القالب */
 var CUST_U_MAXROWS=20000;   /* أقصى عدد سطور بيقبلها الرفع في الملف الواحد */
 var CUST_U_CHUNK=250;       /* عدد السطور في كل دفعة كتابة على السيرفر */
@@ -11508,6 +11509,37 @@ function custDownloadWb(wb,filename){
     var a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=filename;
     document.body.appendChild(a); a.click(); setTimeout(function(){URL.revokeObjectURL(a.href);a.remove();},1500);
   });
+}
+
+/* ---------- v93: نزّل السطور اللي فيها «غير محدد» جاهزة للتعديل والرفع ---------- */
+async function custUnknownSheet(){
+  if(typeof ExcelJS==='undefined'){toast('مكتبة إكسل مش محمّلة — استنى ثانية وحاول تاني','error');return;}
+  if(!(allCustomers||[]).length){ try{ await loadCustomers(); }catch(e){} }
+  await loadCustKinds();
+  var data=[],from=0;
+  while(true){
+    var r=await sb.from('customer_entries').select('id,customer_id,kind_id,entry_type,entry_date,amount,notes').order('id').range(from,from+999);
+    if(r.error){toast('تعذّر تحميل الحركات: '+(r.error.message||''),'error');return;}
+    var page=r.data||[]; data=data.concat(page);
+    if(page.length<1000)break; from+=1000;
+  }
+  var cmap={},i;
+  (allCustomers||[]).forEach(function(c){cmap[c.id]=c;});
+  var kmap={};
+  (allCustKinds||[]).forEach(function(k){kmap[k.id]=k.name;});
+  var bad=data.filter(function(e){ var t=String(e.entry_type==null?'':e.entry_type).trim(); return t===''||t==='غير محدد'; });
+  if(!bad.length){ toast('مفيش أي حركة نوعها «غير محدد» 👌','success'); return; }
+  var rows=bad.map(function(e){
+    var c=cmap[e.customer_id]||{};
+    return [String(c.unit_no||''),String(c.name||''),(kmap[e.kind_id]||''),
+            (String(e.entry_type==null?'':e.entry_type).trim()||'غير محدد'),
+            (e.entry_date?String(e.entry_date).slice(0,10):''),
+            (+e.amount||0),(e.notes||''),String(e.id)];
+  });
+  var kinds=(allCustKinds||[]).map(function(k){return String(k.name).trim();}).filter(function(x){return x;});
+  await custBuildSheet('سطور-غير-محدد.xlsx','الحركات',CUST_U_HDR,rows,
+    [{col:3,list:kinds},{col:4,list:CUST_TYPES.slice()}],[18,26,20,20,14,16,34,14]);
+  toast('نزل '+fnum(rows.length)+' سطر «غير محدد» — عدّل نوع السداد وارفع الشيت تاني، هيتعدّل مش هيتكرر','success');
 }
 
 /* ---------- تنزيل القالب ---------- */
@@ -11549,7 +11581,7 @@ async function custUnitsTemplate(){
     ws.getCell(r,5).numFmt='yyyy-mm-dd';
     ws.getCell(r,6).numFmt='#,##0.00';
   }
-  var W=[18,26,20,20,14,16,34];
+  var W=[18,26,20,20,14,16,34,14];
   W.forEach(function(w,i){ ws.getColumn(i+1).width=w; });
   [18,26,20,20].forEach(function(w,i){ qs.getColumn(i+1).width=w; });
   ws.views=[{state:'frozen',ySplit:1}];
@@ -11565,7 +11597,8 @@ var CUST_U_ALIAS={
   type:['نوع السداد','السداد','طريقة السداد','طريقة الدفع','نوع الدفع'],
   date:['التاريخ','تاريخ'],
   amount:['المدفوع','المبلغ','القيمة','المبلغ المدفوع'],
-  notes:['ملاحظات','ملاحظة','بيان']
+  notes:['ملاحظات','ملاحظة','بيان'],
+  entry_id:['رقم الحركة','رقم القيد','رقم السطر في النظام']
 };
 function custUFindMap(hdr){
   var m={},f,j;
@@ -11618,7 +11651,7 @@ function custPreviewUnits(aoa){
     return;
   }
   var umap=custUnitMap();
-  var ok=[],rej=[],i,r,unit,kind,type,amt,date,notes,rowNo,why,cust,k,hit;
+  var ok=[],rej=[],i,r,unit,kind,type,amt,date,notes,eid,rowNo,why,cust,k,hit;
   for(i=hrow+1;i<aoa.length;i++){
     r=aoa[i]||[];
     unit=String(r[map.unit]==null?'':r[map.unit]).trim();
@@ -11627,6 +11660,7 @@ function custPreviewUnits(aoa){
     amt=custCellNum(r[map.amount]);
     date=(map.date!=null)?custCellDate(r[map.date]):'';
     notes=(map.notes!=null)?String(r[map.notes]==null?'':r[map.notes]).trim():'';
+    eid=(map.entry_id!=null)?custRevNum(r[map.entry_id]):'';
     if(!unit&&!kind&&!type&&(amt===''||amt==null)&&!notes&&!date)continue;
     rowNo=i+1; why=''; cust=null;
     if(!unit)why='عمود الوحدة فاضي';
@@ -11652,10 +11686,11 @@ function custPreviewUnits(aoa){
     if(!why&&amt===0)why='المدفوع صفر';
     if(!why&&!date)why='التاريخ فاضي';
     if(!why&&date&&!custIsDate(date))why='التاريخ مش مفهوم — استخدم 2024-05-12';
+    if(!why&&eid&&!/^\d+$/.test(eid))why='رقم الحركة لازم يكون رقم — أو سيبه فاضي عشان تتضاف حركة جديدة';
     if(why){ rej.push({row:rowNo,unit:unit,reason:why}); continue; }
     var val=CUST_NEG[tName]?-Math.abs(amt):amt;
     ok.push({row:rowNo,unit:cust.unit_no||unit,name:String(cust.name==null?'':cust.name).trim(),
-      entry_id:'',kind:kName,type:tName,date:date,amount:val,notes:notes});
+      entry_id:(eid||''),kind:kName,type:tName,date:date,amount:val,notes:notes});
   }
   var tot=0,uset={};
   ok.forEach(function(o){ tot+=o.amount; uset[custNorm(o.unit)]=1; });
