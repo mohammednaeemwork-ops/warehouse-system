@@ -572,6 +572,7 @@ tr:hover td{background:#ffffff05;}
       <div class="card" style="margin-bottom:16px">
         <div class="bulk-toolbar">
           <select id="po-bulk-project"><option value="">اختر المشروع</option></select>
+          <input type="date" id="po-bulk-date" title="تاريخ الطلب" style="width:150px;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
           <input type="text" id="po-bulk-docnum" placeholder="رقم المستند/العقد" style="width:160px" oninput="loadPODocLinkPreview()">
           <input type="text" id="po-doc-drive-link" placeholder="لينك PDF/الدرايف الخاص بالطلب..." style="width:220px;padding:8px 12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:Cairo,sans-serif;font-size:13px;outline:none">
           <button class="btn btn-ghost btn-sm" onclick="savePODocLink()">💾 حفظ اللينك</button>
@@ -1526,7 +1527,7 @@ function applyCompanyLogo(){
 document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // رقم الإصدار الظاهر في القايمة الجانبية
-const APP_VERSION='2026.12.08.93'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
+const APP_VERSION='2026.12.08.94'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -6221,7 +6222,7 @@ REPORTS.wh.push({id:'po',icon:'🛒',title:'أوامر التوريد (المط�
     if(f.to) q=q.lte('created_at',new Date(f.to+'T23:59:59').toISOString());
     if(f.project) q=q.eq('project_id',parseInt(f.project)); return q;});
   if(r.error) throw new Error(r.error.message);
-  const rows=r.data.map(p=>[p.po_number||'',String(p.created_at).slice(0,10),p.items?.code||'',p.items?.name||'',p.projects?.name||'',p.vendors?.name||'',+p.qty_requested||0,+p.qty_received||0,(+p.qty_requested||0)-(+p.qty_received||0),(+p.qty_requested||0)>0?Math.round((+p.qty_received||0)/(+p.qty_requested)*100)+'%':'',(+p.qty_requested||0)*(+p.expected_price||0)]);
+  const rows=r.data.map(p=>[p.po_number||'',(p.order_date?String(p.order_date).slice(0,10):String(p.created_at).slice(0,10)),p.items?.code||'',p.items?.name||'',p.projects?.name||'',p.vendors?.name||'',+p.qty_requested||0,+p.qty_received||0,(+p.qty_requested||0)-(+p.qty_received||0),(+p.qty_requested||0)>0?Math.round((+p.qty_received||0)/(+p.qty_requested)*100)+'%':'',(+p.qty_requested||0)*(+p.expected_price||0)]);
   return {headers:['رقم الطلب','التاريخ','كود الصنف','الصنف','المشروع','المورد','المطلوب','المستلم','المتبقي','%','القيمة المتوقعة'],rows,total:['','','','','','الإجمالي',rows.reduce((s,r)=>s+r[6],0),rows.reduce((s,r)=>s+r[7],0),rows.reduce((s,r)=>s+r[8],0),'',rows.reduce((s,r)=>s+r[10],0)],title:'أوامر التوريد'};
 }});
 REPORTS.wh.push({id:'audit',icon:'🧾',title:'مراجعة: مجموعات بدون حساب وحركات بدون مورد/مقاول',run:async f=>{
@@ -7355,13 +7356,14 @@ function renderPOTable(data){
     document.getElementById('po-table').innerHTML='<div class="empty"><div class="ico">🛒</div><p>لا توجد طلبات</p></div>';
     document.getElementById('po-pag').innerHTML='';return;
   }
-  let h='<div class="tbl-wrap"><table><thead><tr><th>رقم الطلب</th><th>الصنف</th><th>الكود</th><th>المشروع</th><th>مطلوب</th><th>وصل</th><th>باقي</th><th>%</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
+  let h='<div class="tbl-wrap"><table><thead><tr><th>رقم الطلب</th><th>التاريخ</th><th>الصنف</th><th>الكود</th><th>المشروع</th><th>مطلوب</th><th>وصل</th><th>باقي</th><th>%</th><th>الحالة</th><th>إجراءات</th></tr></thead><tbody>';
   slice.forEach(p=>{
     const remaining=p.qty_requested-p.qty_received;
     const pct=p.qty_requested>0?Math.round((p.qty_received/p.qty_requested)*100):0;
     const stBadge=p.status==='مكتمل'?'badge-in':p.status==='جزئي'?'badge-ret':p.status==='ملغي'?'badge-out':'badge-transfer';
     h+=`<tr>
       <td style="font-weight:700;color:var(--accent)">${p.po_number||'-'}</td>
+      <td>${fmtDate(p.order_date||p.created_at)}</td>
       <td>${p.items?.name||'-'}</td>
       <td style="font-family:monospace;font-size:11px;color:#f59e0b">${p.items?.code||'-'}</td>
       <td>${p.projects?.name||'-'}</td>
@@ -7388,9 +7390,15 @@ function renderPOTable(data){
 }
 
 // PO BULK GRID
+function todayISO(){
+  const d=new Date();
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
 function initPOBulk(){
   const projOpts=realProjects().map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
   document.getElementById('po-bulk-project').innerHTML='<option value="">اختر المشروع</option>'+projOpts;
+  const pd=document.getElementById('po-bulk-date');
+  if(pd&&!pd.value) pd.value=todayISO();
   if(poBulkRows.length===0) addPORow();
   else renderPORows();
 }
@@ -7455,6 +7463,7 @@ function closePODropdown(i){document.getElementById('po-dd-'+i)?.classList.remov
 async function saveBulkPOs(){
   const project_id=parseInt(document.getElementById('po-bulk-project').value)||null;
   const doc_number=document.getElementById('po-bulk-docnum').value.trim();
+  const po_date=(document.getElementById('po-bulk-date')?.value||'').trim()||todayISO();
   const validRows=poBulkRows.filter(r=>r.item_id&&r.qty>0);
   if(!validRows.length){toast('أضف أصناف أولاً','error');return;}
   const now=new Date();
@@ -7469,6 +7478,7 @@ async function saveBulkPOs(){
       project_id,
       vendor_id:null,
       notes:row.notes||null,
+      order_date:po_date,
       created_by:CU.id
     };
   });
@@ -7698,7 +7708,7 @@ async function printPO(id){
   const group=allPOs.filter(x=>(x.doc_number||x.po_number)===groupKey);
   const project=group[0]?.projects?.name||'-';
   const vendor=group[0]?.vendors?.name||'-';
-  const dateStr=new Date(group[0]?.created_at).toLocaleDateString('ar-EG');
+  const dateStr=group[0]?.order_date?fmtDate(group[0].order_date):new Date(group[0]?.created_at).toLocaleDateString('ar-EG');
   const {data:linkRow}=await sb.from('document_links').select('drive_link').eq('doc_number',groupKey).eq('doc_type','po').maybeSingle();
   const docLink=linkRow?.drive_link||'';
 
