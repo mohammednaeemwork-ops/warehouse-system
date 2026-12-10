@@ -293,6 +293,131 @@ tr:hover td{background:#ffffff05;}
 .cu-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;background:#f59e0b20;color:#f59e0b;}
 .cu-sub{font-size:11px;color:var(--text3);}
 
+
+/* ===== v96: مقياس الموبايل (<=768px) ===== */
+@media (max-width:768px){
+  /* القائمة تتحول لدرج */
+  .sb-backdrop{position:fixed;inset:0;background:#00000090;z-index:900;display:none}
+  .sb-backdrop.open{display:block}
+  .mob-bar{display:flex;position:fixed;top:0;right:0;left:0;height:52px;align-items:center;gap:10px;
+           padding:0 12px;background:var(--bg2);border-bottom:1px solid var(--border);z-index:950}
+  .mob-bar .mob-title{font-size:12.5px;font-weight:900}
+  .mob-menu{width:38px;height:38px;border-radius:10px;border:1px solid var(--border);background:var(--bg3);
+            color:var(--text);font-size:17px;line-height:1}
+  .sidebar{width:min(80vw,280px);transform:translateX(100%);transition:transform .25s ease;z-index:960;
+           box-shadow:-12px 0 30px #00000080}
+  .sidebar.open{transform:none}
+  .sidebar-logo{padding:12px 14px}
+  .sidebar-logo h2{font-size:12px}
+  .sidebar-logo span{font-size:10px}
+  .user-info{padding:8px 14px}
+  .user-info .name{font-size:12px}
+  .nav-item{padding:9px 14px;font-size:12.5px;gap:8px}
+  .nav-item .ico{font-size:15px;width:18px}
+  .btn-logout{margin:8px;padding:8px;font-size:12.5px}
+  .main{margin-right:0;padding:10px;padding-top:62px}
+
+  /* العناوين */
+  .page-header{margin-bottom:12px;flex-direction:column;align-items:stretch;gap:8px}
+  .page-header>div{flex-wrap:wrap!important;gap:6px!important}
+  .page-header .btn{flex:1 1 auto;justify-content:center}
+  .page-header div h2{font-size:16px}
+  .page-header div p{font-size:11px;line-height:1.55;margin-top:2px}
+
+  /* كروت الأقسام: 3 في الصف وأصغر */
+  .hub-header{padding:6px 0 12px}
+  .hub-logo{width:52px;height:52px;margin-bottom:5px}
+  .hub-header h1{font-size:15px}
+  .hub-header p{font-size:10.5px}
+  .hub-grid{grid-template-columns:repeat(3,1fr)!important;gap:7px!important}
+  .hub-tile{padding:11px 5px;gap:5px;border-radius:11px;box-shadow:0 3px 10px rgba(0,0,0,.22)}
+  .hub-tile-icon{font-size:19px}
+  .hub-tile-title{font-size:11px;line-height:1.3;font-weight:800}
+  .hub-tile-badge{top:4px;left:4px;font-size:8px;padding:2px 5px}
+
+  /* كروت الإحصائيات */
+  .stats-grid{grid-template-columns:repeat(2,1fr)!important;gap:7px!important;margin-bottom:12px}
+  .stat-card{padding:9px;gap:8px;border-radius:10px}
+  .stat-icon{width:28px;height:28px;border-radius:8px;font-size:13px}
+  .stat-card h3{font-size:14px;line-height:1.2}
+  .stat-card p{font-size:10px;line-height:1.3}
+
+  /* الكروت والجداول */
+  .card{border-radius:10px;margin-bottom:12px;overflow-x:auto}
+  .card-header{padding:10px 12px;gap:7px;flex-direction:column;align-items:stretch}
+  .card-actions{width:100%}
+  .card-header h3{font-size:12.5px}
+  .card-actions{gap:5px}
+  .card-header input{width:100%!important;font-size:12px!important}
+  .card-header select{font-size:12px!important}
+  table{font-size:11.5px}
+  th{font-size:10px;padding:7px 8px;white-space:nowrap}
+  td{padding:7px 8px;white-space:nowrap}
+  .grid-table{min-width:460px}
+  .grid-table td{white-space:normal}
+  .grid-table th{font-size:10px;padding:6px}
+  .grid-table td input,.grid-table td select{font-size:12px;padding:5px 6px}
+
+  /* الأزرار */
+  .btn{padding:6px 10px;font-size:12px;border-radius:7px;gap:4px}
+  .btn-sm{padding:4px 7px;font-size:11px}
+  .btn-primary{font-size:14px;padding:10px}
+
+  /* الفورمز */
+  .form-group{margin-bottom:11px}
+  .form-group label{font-size:11px;margin-bottom:4px}
+  .form-group input,.form-group select,.form-group textarea{font-size:13px;padding:8px 10px}
+  .form-row{grid-template-columns:1fr;gap:8px}
+  .filters-bar{padding:8px 10px;gap:6px}
+  .filters-bar select,.filters-bar input{font-size:12px;padding:5px 8px}
+
+  /* المودال */
+  .modal-overlay{padding:10px}
+  .modal{width:100%;border-radius:12px}
+  .modal-lg{width:100%}
+  .modal-header{padding:12px 14px 0}
+  .modal-header h3{font-size:13px}
+  .modal-body{padding:12px 14px}
+  .modal-footer{padding:0 14px 12px;gap:6px}
+
+  /* باقي العناصر */
+  .badge{font-size:10px;padding:2px 7px}
+  .pagination{padding:8px 10px}
+  .pagination span{font-size:11px}
+  .page-btns button{font-size:11px;padding:4px 8px}
+  .toast-item{font-size:12px;padding:9px 14px}
+  .empty{padding:30px 14px}
+  .empty .ico{font-size:30px}
+  .loading{padding:26px}
+  .alert-item{padding:10px 12px;gap:9px}
+  .alert-item .alert-icon{font-size:16px}
+  .alert-item .alert-body h4{font-size:12px}
+  .alert-item .alert-body p{font-size:11px}
+  .cu-grid{gap:8px}
+  .cu-box{padding:8px 10px;min-width:104px}
+  .cu-box .v{font-size:13px}
+  .vc-wrap{max-width:100%}
+  .vc-box{padding:12px}
+  .vc-f{flex-direction:column;align-items:stretch;gap:4px;padding:7px 0}
+  .vc-f label{width:auto;font-size:11px}
+  .vc-in{font-size:12px;padding:7px}
+  .vc-t{font-size:11.5px}
+  .vc-t td.n{width:110px}
+  .vc-sig{flex-direction:column;gap:8px;margin-top:14px}
+  .vc-sig>div{padding:9px;font-size:11.5px}
+  .xs-hb{width:auto}
+  .chart-wrap{height:200px;padding:10px}
+  .analytics-grid{grid-template-columns:1fr;gap:10px}
+  #ai-fab{width:46px;height:46px;font-size:20px}
+  .xs-sec{font-size:12px;padding:7px 10px}
+  .xs-hr{font-size:11.5px;padding:6px 10px}
+}
+@media (min-width:481px) and (max-width:768px){
+  .hub-grid{grid-template-columns:repeat(4,1fr)!important}
+  .stats-grid{grid-template-columns:repeat(3,1fr)!important}
+}
+@media (min-width:769px){ .mob-bar,.sb-backdrop{display:none} }
+
 </style>
 </head>
 <body>
@@ -387,7 +512,9 @@ tr:hover td{background:#ffffff05;}
     <button class="btn-logout" onclick="doLogout()">🚪 تسجيل الخروج</button>
   </div>
 
-  <div class="main">
+  <div class="mob-bar"><button class="mob-menu" onclick="mobToggle()" aria-label="القائمة">&#9776;</button><span class="mob-title">نظام العمار المتكامل</span></div>
+<div class="sb-backdrop" id="sbBackdrop" onclick="mobClose()"></div>
+<div class="main">
     <!-- DASHBOARD -->
     <!-- HUB - الصفحة الرئيسية -->
     <div class="page active" id="page-hub">
@@ -1527,7 +1654,7 @@ function applyCompanyLogo(){
 document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // رقم الإصدار الظاهر في القايمة الجانبية
-const APP_VERSION='2026.12.08.94'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
+const APP_VERSION='2026.12.10.96'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -12069,6 +12196,17 @@ function exportCustPayReport(){
 }
 
 </script>
+
+/* ===== v96: درج الموبايل ===== */
+function mobToggle(){var s=document.querySelector('.sidebar');if(!s)return;s.classList.toggle('open');
+  var b=document.getElementById('sbBackdrop');if(b)b.classList.toggle('open');}
+function mobClose(){var s=document.querySelector('.sidebar');if(s)s.classList.remove('open');
+  var b=document.getElementById('sbBackdrop');if(b)b.classList.remove('open');}
+document.addEventListener('click',function(e){
+  if(e.target.closest&&e.target.closest('.sidebar .nav-item'))setTimeout(mobClose,120);
+});
+window.addEventListener('resize',function(){if(window.innerWidth>768)mobClose();});
+
 </body>
 </html>
 
