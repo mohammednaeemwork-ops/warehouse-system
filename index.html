@@ -1654,7 +1654,7 @@ function applyCompanyLogo(){
 document.addEventListener('DOMContentLoaded',applyCompanyLogo);
 
 // رقم الإصدار الظاهر في القايمة الجانبية
-const APP_VERSION='2026.12.10.96'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
+const APP_VERSION='2026.12.10.97'; // v64: Excel date cells rounded to nearest minute (Google Sheets -9s artifact fix); v63: single-voucher import opens in the normal form // v62: as-of-date balance rule, receipt-date layers, price_receipt edit path, named short warnings
 document.addEventListener('DOMContentLoaded',()=>{
   const vt=document.getElementById('sidebar-version-tag');
   if(vt) vt.textContent='v'+APP_VERSION;
@@ -12197,6 +12197,7 @@ function exportCustPayReport(){
 
 </script>
 
+<script>
 /* ===== v96: درج الموبايل ===== */
 function mobToggle(){var s=document.querySelector('.sidebar');if(!s)return;s.classList.toggle('open');
   var b=document.getElementById('sbBackdrop');if(b)b.classList.toggle('open');}
@@ -12206,6 +12207,7 @@ document.addEventListener('click',function(e){
   if(e.target.closest&&e.target.closest('.sidebar .nav-item'))setTimeout(mobClose,120);
 });
 window.addEventListener('resize',function(){if(window.innerWidth>768)mobClose();});
+</script>
 
 </body>
 </html>
